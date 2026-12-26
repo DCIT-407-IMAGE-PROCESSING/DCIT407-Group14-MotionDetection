@@ -1,4 +1,4 @@
-# Performance Evaluation and Visualization
+# PERFORMANCE EVALUATION AND VISUALIZATION
 
 Prepared by: Emerald Aryee
 
