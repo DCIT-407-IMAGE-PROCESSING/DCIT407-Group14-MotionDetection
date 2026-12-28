@@ -21,8 +21,14 @@ env/
 
 
 
+# Datasets (keep documentation, ignore raw frames and masks)
+datasets/*
+!datasets/READ.md
+!datasets/README.md
+
 # Generated outputs
 outputs/*
+!outputs/READ.md
 !outputs/README.md
 
 # Python testing
