@@ -3,11 +3,14 @@
 from src.binarization import otsu_threshold_custom, threshold_custom, threshold_opencv
 from src.evaluation import EvaluationMetrics, evaluate_mask, save_comparison_figure
 from src.motion_extraction import (
+    adaptive_background_subtraction,
+    background_subtraction,
     background_subtraction_custom,
     background_subtraction_opencv,
     build_background_model_custom,
     frame_difference_custom,
     frame_difference_opencv,
+    frame_differencing,
 )
 from src.normalization import (
     minmax_normalize_custom,
@@ -53,6 +56,8 @@ from src.thinning import (
 __all__ = [
     "Detection",
     "EvaluationMetrics",
+    "adaptive_background_subtraction",
+    "background_subtraction",
     "background_subtraction_custom",
     "background_subtraction_opencv",
     "build_background_model_custom",
@@ -68,6 +73,7 @@ __all__ = [
     "evaluate_mask",
     "frame_difference_custom",
     "frame_difference_opencv",
+    "frame_differencing",
     "gaussian_kernel_2d",
     "gaussian_smooth_custom",
     "gaussian_smooth_opencv",

@@ -99,7 +99,17 @@ def connected_components_custom(
                    if stats else np.zeros((0, 5), dtype=np.int32))
     return labels, stats_array
 
+def _validate_area_bounds(min_area, max_area):
+    """Validate minimum and maximum object area limits."""
 
+    if min_area <= 0:
+        raise ValueError("min_area must be greater than zero")
+
+    if max_area is not None and max_area <= 0:
+        raise ValueError("max_area must be greater than zero")
+
+    if max_area is not None and min_area > max_area:
+        raise ValueError("min_area cannot be greater than max_area")
 def detect_objects(
     binary_mask: np.ndarray,
     min_area: int = 25,
@@ -107,8 +117,7 @@ def detect_objects(
     max_area: Optional[int] = None,
 ) -> list[Detection]:
     """Detect connected foreground regions and return filtered detections."""
-    if min_area < 0:
-        raise ValueError("min_area cannot be negative")
+    _validate_area_bounds(min_area, max_area)
 
     _, stats = connected_components_custom(binary_mask, connectivity)
     detections = []
@@ -148,6 +157,7 @@ def opencv_detect_objects(binary_mask: np.ndarray, min_area: int = 25,
                           connectivity: int = 8,
                           max_area: Optional[int] = None) -> list[Detection]:
     """Equivalent detector using cv2.connectedComponentsWithStats."""
+    _validate_area_bounds(min_area, max_area)
     mask = np.asarray(binary_mask)
     if mask.ndim != 2:
         raise ValueError("binary_mask must be a 2-D array")
@@ -164,4 +174,5 @@ def opencv_detect_objects(binary_mask: np.ndarray, min_area: int = 25,
             continue
         detections.append(Detection(int(x), int(y), int(width), int(height), int(area)))
 
+    
     return sorted(detections, key=lambda item: (item.y, item.x))
