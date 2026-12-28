@@ -158,55 +158,91 @@ Each group member will work on an assigned component, implement the relevant alg
 - Different methods or parameter settings should be compared.
 - Deep learning and pretrained models will not form the core implementation of this project.
 
-## Proposed Repository Structure
+## Repository Structure
 
 ```text
-DCIT407-Motion-Detection/
+DCIT407-Group14-MotionDetection/
 │
-├── datasets/
-│   ├── highway/
-│   │   ├── input/
-│   │   ├── groundtruth/
-│   │   └── ROI.bmp
-│   └── README.md
+├── datasets/                          # Local dataset folder (gitignored; place CDnet 2014 highway/ here)
+│   └── READ.md
 │
 ├── notebooks/
-│   └── experiments.ipynb
+│   ├── full_pipeline_kaggle.ipynb     # End-to-end 9-stage Kaggle experiment & OpenCV parity benchmark
+│   ├── object_detection_counting.ipynb
+│   └── performance_evaluation.ipynb
 │
 ├── src/
 │   ├── __init__.py
-│   ├── preprocessing.py
-│   ├── normalization.py
-│   ├── smoothing.py
-│   ├── ridge_enhancement.py
-│   ├── motion_extraction.py
-│   ├── binarization.py
-│   ├── thinning.py
-│   ├── object_detection.py
-│   └── evaluation.py
+│   ├── preprocessing.py               # Grayscale conversion, CDnet label parsing, frame/ROI loading
+│   ├── normalization.py               # Min-max and z-score normalization (NumPy + OpenCV)
+│   ├── smoothing.py                   # 2-D Gaussian kernel & spatial convolution (NumPy + OpenCV)
+│   ├── ridge_enhancement.py           # Sobel + Laplacian ridge enhancement (NumPy + OpenCV)
+│   ├── motion_extraction.py           # Frame differencing, fixed & adaptive background subtraction
+│   ├── binarization.py                # Fixed & Otsu thresholding (NumPy + OpenCV)
+│   ├── motion_binarization.py         # Motion-response binary thresholding helper
+│   ├── thinning.py                    # Erosion, dilation, opening, closing & Zhang-Suen thinning
+│   ├── motion_morphology.py           # Binary morphological helpers
+│   ├── object_detection.py            # Custom flood-fill connected components, filtering & drawing
+│   ├── evaluation.py                  # IoU, precision, recall, F1, visualization & Highway benchmark
+│   ├── compare_motion_opencv.py       # Motion extraction NumPy vs. OpenCV comparison script
+│   ├── evaluate_motion.py             # Motion extraction validation & held-out evaluation script
+│   ├── run_integrated_pipeline.py     # Integrated motion + binarization + morphology + detection runner
+│   ├── run_motion_experiment.py       # Motion experiment runner
+│   └── visualize_motion_results.py    # 5-panel motion comparison generator
 │
-├── outputs/
-│   ├── frames/
-│   ├── masks/
-│   ├── comparisons/
-│   └── metrics/
+├── outputs/                           # Generated figures & CSV metrics (gitignored)
+│   └── READ.md
 │
 ├── tests/
-│   └── test_algorithms.py
+│   ├── test_motion_binarization.py
+│   ├── test_motion_extraction.py
+│   ├── test_motion_morphology.py
+│   ├── test_object_detection.py
+│   └── test_pipeline.py               # Unit & end-to-end tests across all 9 pipeline stages
 │
 ├── docs/
-│   ├── project-proposal.md
-│   └── system-architecture.md
+│   ├── technical-report.md            # Full project technical report
+│   ├── performance-evaluation.md      # Motion-stage evaluation summary
+│   ├── object-detection.md            # Object detection usage & Kaggle notes
+│   ├── comparison_530.png             # TP/FP/FN visual comparison on Highway frame 530
+│   └── kaggle_stage_progression_530.png
 │
-├── presentation/
+├── presentations/
+│   └── presentation-outline.md        # Slide-by-slide presentation structure
 │
-├── main.py
+├── main.py                            # End-to-end CLI & pipeline runner (CDnet or synthetic --demo)
+├── pyproject.toml                     # Pytest configuration
 ├── requirements.txt
-├── .gitignore
-└── README.md
+└── .gitignore
 ```
 
-*The repository structure may be updated as the implementation progresses.*
+## Quick Start & Usage
+
+1. **Install dependencies:**
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+2. **Run the automated test suite (`48` tests):**
+
+   ```bash
+   python -m pytest -v
+   ```
+
+3. **Run the offline synthetic demo pipeline:**
+
+   ```bash
+   python main.py --demo --thin --save-vis outputs/demo_comparison.png
+   ```
+
+4. **Run on CDnet 2014 Highway frames locally:**
+
+   ```bash
+   python main.py --input-dir datasets/highway/input --gt-dir datasets/highway/groundtruth --roi datasets/highway/ROI.bmp --ridge-alpha 0.25 --thin --save-vis outputs/highway_comparison.png
+   ```
+
+5. **Run on Kaggle:** Open [notebooks/full_pipeline_kaggle.ipynb](notebooks/full_pipeline_kaggle.ipynb), attach a CDnet 2014 dataset (`highway/input`, `highway/groundtruth`, `ROI.bmp`), enable Internet for `git clone`, and click **Run All**.
 
 ## Performance Evaluation
 
@@ -259,11 +295,24 @@ The completed project is expected to include:
 8. A properly documented GitHub repository.
 9. A live demonstration of the implemented system.
 
+## Experimental Results Summary (CDnet 2014 Highway)
+
+Evaluated in Kaggle ([notebooks/full_pipeline_kaggle.ipynb](notebooks/full_pipeline_kaggle.ipynb)) across frames `470–570` (`240 × 320`) using `ROI.bmp` and CDnet ground-truth labels:
+
+| Pipeline Configuration | Mean IoU | Mean Precision | Mean Recall | Mean F1 | Avg Objects/Frame | Avg Time (ms/frame) |
+|---|---:|---:|---:|---:|---:|---:|
+| Background + Fixed (`t=0.10`) | 0.5283 | 0.6923 | 0.7065 | 0.6733 | 1.52 | 20.95 |
+| Background + Otsu | 0.5074 | 0.7967 | 0.6047 | 0.6582 | 1.34 | 13.47 |
+| **Background + Ridge (`0.25`) + Fixed (`t=0.10`)** | **0.6337** | **0.8279** | **0.7326** | **0.7624** | **1.55** | **12.59** |
+| Frame Diff + Otsu | 0.0410 | 0.1900 | 0.6526 | 0.0722 | 47.96 | 76.24 |
+
+See [docs/technical-report.md](docs/technical-report.md) for the full analysis, Custom NumPy vs. OpenCV parity table, and Frame 530 visual comparisons.
+
 ## Project Status
 
-**Current Stage:** Project Planning and Repository Setup
+**Current Stage:** Implemented, Integrated & Evaluated on CDnet 2014 (Highway)
 
-The team will proceed with dataset acquisition, module implementation, individual testing, integration, performance evaluation and final documentation.
+All 9 image-processing stages, unit/integration tests (`48 passed`), Kaggle CDnet 2014 experiments, and technical documentation are complete and integrated on `main`.
 
 ## Acknowledgements
 
