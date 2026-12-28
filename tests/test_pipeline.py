@@ -135,3 +135,22 @@ def test_end_to_end_synthetic_pipeline():
     assert results[3].thinned_mask is not None
     assert results[3].metrics is not None
     assert results[3].metrics.f1 > 0.85
+
+
+def test_load_sequence_paths_start_index(tmp_path):
+    import cv2
+
+    input_dir = tmp_path / "input"
+    gt_dir = tmp_path / "groundtruth"
+    input_dir.mkdir()
+    gt_dir.mkdir()
+    img = np.zeros((4, 4), dtype=np.uint8)
+    for idx in range(5):
+        cv2.imwrite(str(input_dir / f"in{idx:03d}.png"), img)
+        cv2.imwrite(str(gt_dir / f"gt{idx:03d}.png"), img)
+
+    from src.preprocessing import load_sequence_paths
+
+    in_paths, gt_paths = load_sequence_paths(input_dir, gt_dir, limit=2, start_index=2)
+    assert [p.name for p in in_paths] == ["in002.png", "in003.png"]
+    assert [p.name for p in gt_paths] == ["gt002.png", "gt003.png"]

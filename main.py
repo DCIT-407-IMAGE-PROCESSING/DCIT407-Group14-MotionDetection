@@ -161,11 +161,55 @@ def generate_synthetic_sequence(
     return frames, masks
 
 
+def save_stage_progression_figure(
+    raw_frame: np.ndarray,
+    result: FrameResult,
+    output_path: Path,
+    ridge_alpha: float = 0.25,
+) -> Path:
+    """Save a 6-panel Basic-to-Final stage progression figure for one frame."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt  # noqa: E402
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    norm_smooth = preprocess_frame(raw_frame, ridge_alpha=0.0)
+    ridge = enhance_ridges_custom(norm_smooth, alpha=ridge_alpha if ridge_alpha > 0 else 0.25)
+    thinned = (
+        result.thinned_mask
+        if result.thinned_mask is not None
+        else zhang_suen_thinning_custom(result.motion_mask)
+    )
+
+    panels = [
+        ("1. Original", cv2.cvtColor(raw_frame, cv2.COLOR_BGR2RGB) if raw_frame.ndim == 3 else raw_frame, None),
+        ("2. Normalized + Smoothed", norm_smooth, "gray"),
+        ("3. Ridge Enhanced", ridge, "gray"),
+        ("4. Motion Mask", result.motion_mask, "gray"),
+        ("5. Zhang-Suen Thinned", thinned, "gray"),
+        (f"6. Detections ({len(result.detections)})",
+         cv2.cvtColor(result.annotated_frame, cv2.COLOR_BGR2RGB)
+         if result.annotated_frame.ndim == 3 else result.annotated_frame, None),
+    ]
+
+    fig, axes = plt.subplots(2, 3, figsize=(15, 8.5))
+    for ax, (title, img, cmap) in zip(axes.ravel(), panels):
+        ax.set_title(title)
+        ax.imshow(img, cmap=cmap)
+        ax.axis("off")
+
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    return output_path
+
+
 def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="DCIT 407 Motion Detection Pipeline")
     parser.add_argument("--input-dir", type=Path, help="Directory of input video frames")
     parser.add_argument("--gt-dir", type=Path, help="Optional directory of ground-truth masks")
     parser.add_argument("--roi", type=Path, help="Optional ROI.bmp mask path")
+    parser.add_argument("--start-frame", type=int, default=0, help="0-based starting frame index")
     parser.add_argument("--max-frames", type=int, default=30, help="Maximum frames to load")
     parser.add_argument(
         "--method",
@@ -179,6 +223,7 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
     parser.add_argument("--ridge-alpha", type=float, default=0.0, help="Ridge enhancement blend weight")
     parser.add_argument("--thin", action="store_true", help="Also run Zhang-Suen thinning")
     parser.add_argument("--save-vis", type=Path, help="Optional path to save comparison figure")
+    parser.add_argument("--save-stages", type=Path, help="Optional path to save 6-panel stage progression")
     parser.add_argument("--demo", action="store_true", help="Run on a synthetic demo sequence")
     return parser.parse_args(list(argv) if argv is not None else None)
 
@@ -191,7 +236,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         roi_mask = None
     else:
         frame_paths, gt_paths = load_sequence_paths(
-            args.input_dir, args.gt_dir, limit=args.max_frames
+            args.input_dir, args.gt_dir, limit=args.max_frames, start_index=args.start_frame
         )
         frames = [load_frame(path) for path in frame_paths]
         gt_masks = [load_frame(path, grayscale=True) if path else None for path in gt_paths]
@@ -221,17 +266,27 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
                 f"time={res.elapsed_ms:.1f}ms"
             )
 
-    if args.save_vis and results:
+    if results:
         mid = results[len(results) // 2]
-        gt_mid = gt_masks[mid.frame_index] if gt_masks else None
-        saved = save_comparison_figure(
-            frames[mid.frame_index],
-            mid.motion_mask,
-            mid.annotated_frame,
-            args.save_vis,
-            groundtruth_mask=gt_mid,
-        )
-        print(f"Saved comparison figure to {saved}")
+        if args.save_vis:
+            gt_mid = gt_masks[mid.frame_index] if gt_masks else None
+            saved = save_comparison_figure(
+                frames[mid.frame_index],
+                mid.motion_mask,
+                mid.annotated_frame,
+                args.save_vis,
+                groundtruth_mask=gt_mid,
+            )
+            print(f"Saved comparison figure to {saved}")
+
+        if args.save_stages:
+            saved_stages = save_stage_progression_figure(
+                frames[mid.frame_index],
+                mid,
+                args.save_stages,
+                ridge_alpha=args.ridge_alpha,
+            )
+            print(f"Saved stage progression figure to {saved_stages}")
 
     return 0
 

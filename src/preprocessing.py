@@ -94,18 +94,22 @@ def load_sequence_paths(
     input_dir: str | Path,
     groundtruth_dir: Optional[str | Path] = None,
     limit: Optional[int] = None,
+    start_index: int = 0,
 ) -> Tuple[list[Path], list[Optional[Path]]]:
     """Return aligned lists of input frame paths and optional ground-truth paths."""
+    if start_index < 0:
+        raise ValueError("start_index cannot be negative")
     input_paths = list_image_files(input_dir)
-    if limit is not None:
-        input_paths = input_paths[:limit]
+    end_index = start_index + limit if limit is not None else None
+    input_paths = input_paths[start_index:end_index]
 
     if groundtruth_dir is None:
         return input_paths, [None] * len(input_paths)
 
     gt_paths = list_image_files(groundtruth_dir)
-    if len(gt_paths) < len(input_paths):
+    gt_slice = gt_paths[start_index:end_index]
+    if len(gt_slice) < len(input_paths):
         raise ValueError(
-            f"Ground-truth count ({len(gt_paths)}) is smaller than input count ({len(input_paths)})."
+            f"Ground-truth count ({len(gt_slice)}) is smaller than input count ({len(input_paths)})."
         )
-    return input_paths, list(gt_paths[: len(input_paths)])
+    return input_paths, list(gt_slice)
