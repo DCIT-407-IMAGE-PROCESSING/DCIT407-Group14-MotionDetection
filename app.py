@@ -102,6 +102,7 @@ class SampleAnalyzeRequest(BaseModel):
     min_area: int = 50
     apply_thinning: bool = True
     normalize_illumination: bool = True
+    suppress_shadows: bool = True
 
 
 def decode_uploaded_image(file_bytes: bytes, grayscale: bool = False) -> np.ndarray:
@@ -123,6 +124,28 @@ def resize_to_match(image: np.ndarray, target_shape: tuple[int, ...]) -> np.ndar
     return cv2.resize(image, (tw, th), interpolation=interp)
 
 
+def _compute_chromaticity_diff(
+    reference_bgr: np.ndarray,
+    current_bgr: np.ndarray,
+    smooth_ksize: int = 5,
+    smooth_sigma: float = 1.0,
+) -> Optional[np.ndarray]:
+    """Compute smoothed normalized-RGB chromaticity difference for shadow suppression."""
+    if reference_bgr.ndim != 3 or current_bgr.ndim != 3:
+        return None
+    if reference_bgr.shape[2] < 3 or current_bgr.shape[2] < 3:
+        return None
+
+    ref_f = reference_bgr[:, :, :3].astype(np.float32) / 255.0
+    curr_f = current_bgr[:, :, :3].astype(np.float32) / 255.0
+    ref_chr = ref_f / (np.sum(ref_f, axis=2, keepdims=True) + 0.08)
+    curr_chr = curr_f / (np.sum(curr_f, axis=2, keepdims=True) + 0.08)
+    raw_diff = np.max(np.abs(ref_chr - curr_chr), axis=2).astype(np.float32)
+    if float(np.max(raw_diff)) <= 0.04:
+        return None
+    return gaussian_smooth_custom(raw_diff, ksize=smooth_ksize, sigma=smooth_sigma)
+
+
 def analyze_frame_pair(
     reference_frame: np.ndarray,
     current_frame: np.ndarray,
@@ -137,6 +160,7 @@ def analyze_frame_pair(
     apply_thinning: bool = True,
     min_area: int = 50,
     normalize_illumination: bool = True,
+    suppress_shadows: bool = True,
 ) -> AnalysisOutput:
     """Run the configurable motion-detection pipeline on a reference and current frame."""
     t0 = time.perf_counter()
@@ -177,6 +201,16 @@ def analyze_frame_pair(
         if use_morphology
         else binary
     )
+    if suppress_shadows and not use_otsu:
+        chroma_diff = _compute_chromaticity_diff(
+            ref, current_frame, smooth_ksize=smooth_ksize, smooth_sigma=smooth_sigma
+        )
+        if chroma_diff is not None:
+            lum_diff = np.abs(curr_proc - ref_proc)
+            is_shadow_or_sunlight = (chroma_diff < 0.022) & (lum_diff < 0.30)
+            cleaned = np.where(is_shadow_or_sunlight, np.uint8(0), cleaned)
+            if use_morphology:
+                cleaned = morph_close_custom(morph_open_custom(cleaned, ksize=3), ksize=3)
     thinned = zhang_suen_thinning_custom(cleaned) if apply_thinning else None
     detections = detect_objects(cleaned, min_area=min_area, connectivity=8)
 
@@ -278,6 +312,7 @@ def _build_comparison_payload(
     min_area: int,
     apply_thinning: bool,
     normalize_illumination: bool = True,
+    suppress_shadows: bool = True,
 ) -> dict:
     if smooth_ksize not in (3, 5, 7):
         raise ValueError("smooth_ksize must be 3, 5, or 7")
@@ -296,6 +331,7 @@ def _build_comparison_payload(
         apply_thinning=False,
         min_area=min_area,
         normalize_illumination=False,
+        suppress_shadows=False,
     )
     final_out = analyze_frame_pair(
         reference_frame=ref_frame,
@@ -311,6 +347,7 @@ def _build_comparison_payload(
         apply_thinning=apply_thinning,
         min_area=min_area,
         normalize_illumination=normalize_illumination,
+        suppress_shadows=suppress_shadows,
     )
 
     stage5_img = final_out.thinned_mask if final_out.thinned_mask is not None else final_out.motion_score
@@ -408,6 +445,7 @@ def analyze_sample(req: SampleAnalyzeRequest) -> dict:
             min_area=req.min_area,
             apply_thinning=req.apply_thinning,
             normalize_illumination=req.normalize_illumination,
+            suppress_shadows=req.suppress_shadows,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -426,6 +464,7 @@ async def analyze_upload(
     min_area: int = Form(50),
     apply_thinning: bool = Form(True),
     normalize_illumination: bool = Form(True),
+    suppress_shadows: bool = Form(True),
 ) -> dict:
     try:
         ref_bytes = await reference.read()
@@ -452,6 +491,7 @@ async def analyze_upload(
             min_area=min_area,
             apply_thinning=apply_thinning,
             normalize_illumination=normalize_illumination,
+            suppress_shadows=suppress_shadows,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

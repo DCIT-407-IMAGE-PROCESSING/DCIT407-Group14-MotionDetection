@@ -1,8 +1,8 @@
 const PRESETS = {
-  recommended: { otsu: false, thresh: 0.10, ridge: 0.25, ksize: 5, sigma: 1.0, minArea: 50, thin: true, illum: true },
-  shadow: { otsu: false, thresh: 0.18, ridge: 0.20, ksize: 5, sigma: 1.25, minArea: 75, thin: true, illum: true },
-  otsu: { otsu: true, thresh: 0.10, ridge: 0.25, ksize: 5, sigma: 1.0, minArea: 50, thin: true, illum: true },
-  sensitive: { otsu: false, thresh: 0.06, ridge: 0.30, ksize: 3, sigma: 0.75, minArea: 25, thin: true, illum: true },
+  recommended: { otsu: false, thresh: 0.10, ridge: 0.25, ksize: 5, sigma: 1.0, minArea: 50, thin: true, illum: true, shadow: true },
+  shadow: { otsu: false, thresh: 0.16, ridge: 0.20, ksize: 5, sigma: 1.25, minArea: 75, thin: true, illum: true, shadow: true },
+  otsu: { otsu: true, thresh: 0.10, ridge: 0.25, ksize: 5, sigma: 1.0, minArea: 50, thin: true, illum: true, shadow: false },
+  sensitive: { otsu: false, thresh: 0.06, ridge: 0.30, ksize: 3, sigma: 0.75, minArea: 25, thin: true, illum: true, shadow: true },
 };
 
 const state = {
@@ -61,6 +61,7 @@ const els = {
   minAreaReadout: document.getElementById("minAreaReadout"),
   thinToggle: document.getElementById("thinToggle"),
   illumToggle: document.getElementById("illumToggle"),
+  shadowToggle: document.getElementById("shadowToggle"),
   resetBtn: document.getElementById("resetBtn"),
   imageModal: document.getElementById("imageModal"),
   modalBackdrop: document.getElementById("modalBackdrop"),
@@ -123,6 +124,7 @@ function readParams() {
     min_area: parseInt(els.minAreaSlider.value, 10),
     apply_thinning: els.thinToggle.checked,
     normalize_illumination: els.illumToggle.checked,
+    suppress_shadows: els.shadowToggle.checked,
   };
 }
 
@@ -208,6 +210,7 @@ function applyPreset(name) {
   els.minAreaSlider.value = String(p.minArea);
   els.thinToggle.checked = p.thin;
   els.illumToggle.checked = p.illum;
+  els.shadowToggle.checked = p.shadow;
   scheduleAnalysis();
 }
 
@@ -522,6 +525,7 @@ document.querySelectorAll(".preset-btn").forEach((btn) => {
   els.minAreaSlider,
   els.thinToggle,
   els.illumToggle,
+  els.shadowToggle,
 ].forEach((el) =>
   el.addEventListener("input", () => {
     document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));

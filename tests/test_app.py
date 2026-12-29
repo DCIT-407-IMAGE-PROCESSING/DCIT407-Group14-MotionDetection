@@ -156,3 +156,22 @@ def test_analyze_sample_custom_ref_frame():
         json={"dataset": "highway", "ref_frame": 99999, "frame_num": 530},
     )
     assert missing.status_code == 400
+
+
+def test_chromaticity_shadow_suppression_removes_sunlight_shift():
+    ref = np.full((80, 80, 3), (80, 110, 140), dtype=np.uint8)
+    # Shifted sunlit stripe (same BGR ratios, brighter) + real colored foreground object
+    curr = ref.copy()
+    curr[15:25, :, :] = (120, 165, 210)
+    curr[40:65, 30:55, :] = (210, 40, 40)
+
+    without_suppression = analyze_frame_pair(
+        ref, curr, suppress_shadows=False, normalize_illumination=False, min_area=40
+    )
+    with_suppression = analyze_frame_pair(
+        ref, curr, suppress_shadows=True, normalize_illumination=False, min_area=40
+    )
+
+    assert len(without_suppression.detections) == 2
+    assert len(with_suppression.detections) == 1
+    assert with_suppression.detections[0].y >= 35
