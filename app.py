@@ -93,6 +93,7 @@ class AnalysisOutput:
 class SampleAnalyzeRequest(BaseModel):
     dataset: str = "highway"
     frame_num: Optional[int] = None
+    ref_frame: Optional[int] = None
     use_otsu: bool = False
     threshold_value: float = 0.10
     ridge_alpha: float = 0.25
@@ -210,13 +211,15 @@ def analyze_frame_pair(
 def _load_sample_pair(
     dataset_key: str = "highway",
     frame_num: Optional[int] = None,
+    ref_frame: Optional[int] = None,
 ) -> tuple[np.ndarray, np.ndarray, Optional[np.ndarray], str]:
     if dataset_key not in SAMPLE_DATASETS:
         raise KeyError(f"Unknown sample dataset: {dataset_key}")
     cfg = SAMPLE_DATASETS[dataset_key]
     selected_frame = cfg["default_frame"] if frame_num is None else frame_num
+    selected_ref = cfg["ref_frame"] if ref_frame is None else ref_frame
     seq_dir = BASE_DIR / "datasets" / cfg["folder"]
-    ref_path = seq_dir / "input" / f"in{cfg['ref_frame']:06d}.jpg"
+    ref_path = seq_dir / "input" / f"in{selected_ref:06d}.jpg"
     curr_path = seq_dir / "input" / f"in{selected_frame:06d}.jpg"
     gt_path = seq_dir / "groundtruth" / f"gt{selected_frame:06d}.png"
 
@@ -224,7 +227,11 @@ def _load_sample_pair(
         ref = load_frame(ref_path)
         curr = load_frame(curr_path)
         gt = load_frame(gt_path, grayscale=True) if gt_path.is_file() else None
-        return ref, curr, gt, f"{cfg['title']} · Ref #{cfg['ref_frame']} vs Frame #{selected_frame}"
+        return ref, curr, gt, f"{cfg['title']} · Ref #{selected_ref} vs Frame #{selected_frame}"
+    if (seq_dir / "input").is_dir():
+        raise ValueError(
+            f"Frame #{selected_frame} or Reference #{selected_ref} was not found in {cfg['title']}."
+        )
 
     frames, masks = generate_synthetic_sequence(num_frames=6)
     ref = np.full_like(frames[0], 60)
@@ -386,6 +393,7 @@ def analyze_sample(req: SampleAnalyzeRequest) -> dict:
         ref_frame, curr_frame, gt_mask, source_label = _load_sample_pair(
             dataset_key=req.dataset,
             frame_num=req.frame_num,
+            ref_frame=req.ref_frame,
         )
         return _build_comparison_payload(
             ref_frame=ref_frame,

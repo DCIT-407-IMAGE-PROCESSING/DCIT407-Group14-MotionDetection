@@ -1,7 +1,16 @@
+const PRESETS = {
+  recommended: { otsu: false, thresh: 0.10, ridge: 0.25, ksize: 5, sigma: 1.0, minArea: 50, thin: true, illum: true },
+  shadow: { otsu: false, thresh: 0.18, ridge: 0.20, ksize: 5, sigma: 1.25, minArea: 75, thin: true, illum: true },
+  otsu: { otsu: true, thresh: 0.10, ridge: 0.25, ksize: 5, sigma: 1.0, minArea: 50, thin: true, illum: true },
+  sensitive: { otsu: false, thresh: 0.06, ridge: 0.30, ksize: 3, sigma: 0.75, minArea: 25, thin: true, illum: true },
+};
+
 const state = {
-  mode: "highway",
+  sourceMode: "dataset",
+  dataset: "highway",
   datasets: {},
   frameByDataset: { highway: 530, office: 650, shade: 750, pedestrians: 450 },
+  refByDataset: {},
   playTimer: null,
   debounceTimer: null,
   lastPayload: null,
@@ -10,14 +19,20 @@ const state = {
 
 const els = {
   statusBadge: document.getElementById("statusBadge"),
+  sourceModeBadge: document.getElementById("sourceModeBadge"),
   downloadBtn: document.getElementById("downloadBtn"),
   errorBanner: document.getElementById("errorBanner"),
   sourceLabel: document.getElementById("sourceLabel"),
+  gtBadge: document.getElementById("gtBadge"),
   resolutionLabel: document.getElementById("resolutionLabel"),
-  sampleControls: document.getElementById("sampleControls"),
-  uploadControls: document.getElementById("uploadControls"),
+  datasetPickerPane: document.getElementById("datasetPickerPane"),
+  uploadPickerPane: document.getElementById("uploadPickerPane"),
+  sceneSelect: document.getElementById("sceneSelect"),
+  refFrameInput: document.getElementById("refFrameInput"),
+  defaultRefBtn: document.getElementById("defaultRefBtn"),
+  frameNumberInput: document.getElementById("frameNumberInput"),
+  frameRangeLabel: document.getElementById("frameRangeLabel"),
   frameSlider: document.getElementById("frameSlider"),
-  frameReadout: document.getElementById("frameReadout"),
   datasetHint: document.getElementById("datasetHint"),
   playBtn: document.getElementById("playBtn"),
   refFileInput: document.getElementById("refFileInput"),
@@ -29,6 +44,10 @@ const els = {
   refThumb: document.getElementById("refThumb"),
   currThumb: document.getElementById("currThumb"),
   gtThumb: document.getElementById("gtThumb"),
+  clearRefBtn: document.getElementById("clearRefBtn"),
+  clearCurrBtn: document.getElementById("clearCurrBtn"),
+  clearGtBtn: document.getElementById("clearGtBtn"),
+  swapUploadBtn: document.getElementById("swapUploadBtn"),
   analyzeUploadBtn: document.getElementById("analyzeUploadBtn"),
   otsuToggle: document.getElementById("otsuToggle"),
   threshSlider: document.getElementById("threshSlider"),
@@ -81,7 +100,6 @@ function syncReadouts() {
   els.ridgeReadout.textContent = parseFloat(els.ridgeSlider.value).toFixed(2);
   els.sigmaReadout.textContent = parseFloat(els.sigmaSlider.value).toFixed(2);
   els.minAreaReadout.textContent = els.minAreaSlider.value;
-  els.frameReadout.textContent = `#${els.frameSlider.value}`;
 }
 
 function stopPlayback() {
@@ -93,15 +111,70 @@ function stopPlayback() {
   els.playBtn.classList.remove("playing");
 }
 
-function configureSampleSlider(datasetKey) {
+function configureDatasetControls(datasetKey) {
   const cfg = state.datasets[datasetKey];
   if (!cfg) return;
   els.frameSlider.min = cfg.min_frame;
   els.frameSlider.max = cfg.max_frame;
-  const saved = state.frameByDataset[datasetKey] ?? cfg.default_frame;
-  els.frameSlider.value = Math.min(Math.max(saved, cfg.min_frame), cfg.max_frame);
-  els.frameReadout.textContent = `#${els.frameSlider.value}`;
-  els.datasetHint.textContent = `${cfg.description} · Ref #${cfg.ref_frame}`;
+  els.frameNumberInput.min = cfg.min_frame;
+  els.frameNumberInput.max = cfg.max_frame;
+  els.frameRangeLabel.textContent = `/ ${cfg.max_frame}`;
+
+  const frame = state.frameByDataset[datasetKey] ?? cfg.default_frame;
+  const clampedFrame = Math.min(Math.max(frame, cfg.min_frame), cfg.max_frame);
+  els.frameSlider.value = clampedFrame;
+  els.frameNumberInput.value = clampedFrame;
+
+  const ref = state.refByDataset[datasetKey] ?? cfg.ref_frame;
+  els.refFrameInput.min = 1;
+  els.refFrameInput.max = cfg.max_frame;
+  els.refFrameInput.value = ref;
+  els.datasetHint.textContent = cfg.description;
+}
+
+function updateUploadSlotUI(slotKey, file) {
+  const map = {
+    reference: { name: els.refFileName, thumb: els.refThumb, clear: els.clearRefBtn, fallback: "No file selected" },
+    current: { name: els.currFileName, thumb: els.currThumb, clear: els.clearCurrBtn, fallback: "No file selected" },
+    groundtruth: { name: els.gtFileName, thumb: els.gtThumb, clear: els.clearGtBtn, fallback: "For IoU, Precision, Recall & F1" },
+  };
+  const ui = map[slotKey];
+  const card = ui.name.closest(".picker-card");
+
+  if (file) {
+    ui.name.textContent = `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`;
+    ui.thumb.src = URL.createObjectURL(file);
+    ui.thumb.classList.remove("hidden");
+    ui.clear.classList.remove("hidden");
+    card.classList.add("has-file");
+  } else {
+    ui.name.textContent = ui.fallback;
+    ui.thumb.removeAttribute("src");
+    ui.thumb.classList.add("hidden");
+    ui.clear.classList.add("hidden");
+    card.classList.remove("has-file");
+  }
+
+  const ready = Boolean(state.files.reference && state.files.current);
+  els.analyzeUploadBtn.disabled = !ready;
+  els.swapUploadBtn.disabled = !ready;
+}
+
+function applyPreset(name) {
+  const p = PRESETS[name];
+  if (!p) return;
+  document.querySelectorAll(".preset-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.preset === name);
+  });
+  els.otsuToggle.checked = p.otsu;
+  els.threshSlider.value = String(p.thresh);
+  els.ridgeSlider.value = String(p.ridge);
+  els.ksizeSelect.value = String(p.ksize);
+  els.sigmaSlider.value = String(p.sigma);
+  els.minAreaSlider.value = String(p.minArea);
+  els.thinToggle.checked = p.thin;
+  els.illumToggle.checked = p.illum;
+  scheduleAnalysis();
 }
 
 function renderPayload(data) {
@@ -109,6 +182,7 @@ function renderPayload(data) {
   els.downloadBtn.disabled = false;
   els.sourceLabel.textContent = data.source_label;
   els.resolutionLabel.textContent = `${data.resolution} px`;
+  els.gtBadge.classList.toggle("hidden", !data.has_groundtruth);
 
   const f = data.final;
   const b = data.basic;
@@ -138,6 +212,7 @@ function renderPayload(data) {
   }
 
   const imgs = data.images;
+  document.getElementById("imgReference").src = imgs.reference;
   document.getElementById("imgCurrent").src = imgs.current;
   document.getElementById("imgFinalMask").src = imgs.final_mask;
   document.getElementById("imgFinalAnnotated").src = imgs.final_annotated;
@@ -201,19 +276,23 @@ function renderPayload(data) {
 }
 
 async function runSampleAnalysis() {
-  if (state.mode === "upload") return;
+  if (state.sourceMode !== "dataset") return;
   showError("");
   setStatus("Analyzing...", true);
+
   const frameNum = parseInt(els.frameSlider.value, 10);
-  state.frameByDataset[state.mode] = frameNum;
+  const refFrame = parseInt(els.refFrameInput.value, 10) || undefined;
+  state.frameByDataset[state.dataset] = frameNum;
+  if (refFrame) state.refByDataset[state.dataset] = refFrame;
 
   try {
     const res = await fetch("/api/analyze-sample", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        dataset: state.mode,
+        dataset: state.dataset,
         frame_num: frameNum,
+        ref_frame: refFrame,
         ...readParams(),
       }),
     });
@@ -229,7 +308,7 @@ async function runSampleAnalysis() {
 
 async function runUploadAnalysis() {
   if (!state.files.reference || !state.files.current) {
-    showError("Select both a Reference/Background frame and a Current frame before analyzing.");
+    showError("Choose both a Reference/Background image and a Current image first.");
     return;
   }
   showError("");
@@ -260,7 +339,7 @@ function scheduleAnalysis() {
   syncReadouts();
   clearTimeout(state.debounceTimer);
   state.debounceTimer = setTimeout(() => {
-    if (state.mode === "upload") {
+    if (state.sourceMode === "upload") {
       if (state.files.reference && state.files.current) runUploadAnalysis();
     } else {
       runSampleAnalysis();
@@ -268,48 +347,90 @@ function scheduleAnalysis() {
   }, 120);
 }
 
-function bindUploadZone(inputEl, nameEl, thumbEl, slotKey) {
-  const dropzone = inputEl.closest(".dropzone");
-  const handleFile = (file) => {
-    if (!file) return;
-    state.files[slotKey] = file;
-    nameEl.textContent = file.name;
-    const url = URL.createObjectURL(file);
-    thumbEl.src = url;
-    thumbEl.classList.remove("hidden");
+function bindFilePicker(inputEl, clearBtn, slotKey) {
+  const card = inputEl.closest(".picker-card");
+  const setFile = (file) => {
+    state.files[slotKey] = file || null;
+    updateUploadSlotUI(slotKey, state.files[slotKey]);
+    if (state.files.reference && state.files.current) {
+      runUploadAnalysis();
+    }
   };
 
-  inputEl.addEventListener("change", () => handleFile(inputEl.files[0]));
-  dropzone.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    dropzone.classList.add("dragover");
+  inputEl.addEventListener("change", () => setFile(inputEl.files[0]));
+  clearBtn.addEventListener("click", () => {
+    inputEl.value = "";
+    setFile(null);
   });
-  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
-  dropzone.addEventListener("drop", (e) => {
+
+  card.addEventListener("dragover", (e) => {
     e.preventDefault();
-    dropzone.classList.remove("dragover");
-    handleFile(e.dataTransfer.files[0]);
+    card.classList.add("dragover");
+  });
+  card.addEventListener("dragleave", () => card.classList.remove("dragover"));
+  card.addEventListener("drop", (e) => {
+    e.preventDefault();
+    card.classList.remove("dragover");
+    setFile(e.dataTransfer.files[0]);
   });
 }
 
-document.querySelectorAll(".seg-btn").forEach((btn) => {
+document.querySelectorAll(".mode-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     stopPlayback();
-    document.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
-    state.mode = btn.dataset.mode;
+    state.sourceMode = btn.dataset.mode;
 
-    if (state.mode === "upload") {
-      els.sampleControls.classList.add("hidden");
-      els.uploadControls.classList.remove("hidden");
+    if (state.sourceMode === "upload") {
+      els.sourceModeBadge.textContent = "Upload";
+      els.datasetPickerPane.classList.add("hidden");
+      els.uploadPickerPane.classList.remove("hidden");
       showError("");
+      if (state.files.reference && state.files.current) {
+        runUploadAnalysis();
+      }
     } else {
-      els.uploadControls.classList.add("hidden");
-      els.sampleControls.classList.remove("hidden");
-      configureSampleSlider(state.mode);
+      els.sourceModeBadge.textContent = "Dataset";
+      els.uploadPickerPane.classList.add("hidden");
+      els.datasetPickerPane.classList.remove("hidden");
       runSampleAnalysis();
     }
   });
+});
+
+els.sceneSelect.addEventListener("change", () => {
+  stopPlayback();
+  state.dataset = els.sceneSelect.value;
+  configureDatasetControls(state.dataset);
+  runSampleAnalysis();
+});
+
+els.frameSlider.addEventListener("input", () => {
+  els.frameNumberInput.value = els.frameSlider.value;
+  scheduleAnalysis();
+});
+
+els.frameNumberInput.addEventListener("change", () => {
+  const cfg = state.datasets[state.dataset];
+  const min = cfg ? cfg.min_frame : 1;
+  const max = cfg ? cfg.max_frame : 2050;
+  const val = Math.min(Math.max(parseInt(els.frameNumberInput.value, 10) || min, min), max);
+  els.frameNumberInput.value = val;
+  els.frameSlider.value = val;
+  scheduleAnalysis();
+});
+
+els.refFrameInput.addEventListener("change", () => {
+  scheduleAnalysis();
+});
+
+els.defaultRefBtn.addEventListener("click", () => {
+  const cfg = state.datasets[state.dataset];
+  if (!cfg) return;
+  delete state.refByDataset[state.dataset];
+  els.refFrameInput.value = cfg.ref_frame;
+  scheduleAnalysis();
 });
 
 document.querySelectorAll(".view-tab").forEach((tab) => {
@@ -327,7 +448,9 @@ document.querySelectorAll(".step-btn[data-step]").forEach((btn) => {
     const delta = parseInt(btn.dataset.step, 10);
     const min = parseInt(els.frameSlider.min, 10);
     const max = parseInt(els.frameSlider.max, 10);
-    els.frameSlider.value = Math.min(Math.max(parseInt(els.frameSlider.value, 10) + delta, min), max);
+    const next = Math.min(Math.max(parseInt(els.frameSlider.value, 10) + delta, min), max);
+    els.frameSlider.value = next;
+    els.frameNumberInput.value = next;
     scheduleAnalysis();
   });
 });
@@ -343,14 +466,18 @@ els.playBtn.addEventListener("click", () => {
     const min = parseInt(els.frameSlider.min, 10);
     const max = parseInt(els.frameSlider.max, 10);
     const next = parseInt(els.frameSlider.value, 10) + 2;
-    els.frameSlider.value = next > max ? min : next;
-    syncReadouts();
+    const target = next > max ? min : next;
+    els.frameSlider.value = target;
+    els.frameNumberInput.value = target;
     runSampleAnalysis();
   }, 650);
 });
 
+document.querySelectorAll(".preset-btn").forEach((btn) => {
+  btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+});
+
 [
-  els.frameSlider,
   els.otsuToggle,
   els.threshSlider,
   els.ridgeSlider,
@@ -359,18 +486,24 @@ els.playBtn.addEventListener("click", () => {
   els.minAreaSlider,
   els.thinToggle,
   els.illumToggle,
-].forEach((el) => el.addEventListener("input", scheduleAnalysis));
+].forEach((el) =>
+  el.addEventListener("input", () => {
+    document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
+    scheduleAnalysis();
+  })
+);
 
-els.resetBtn.addEventListener("click", () => {
-  els.otsuToggle.checked = false;
-  els.threshSlider.value = "0.10";
-  els.ridgeSlider.value = "0.25";
-  els.ksizeSelect.value = "5";
-  els.sigmaSlider.value = "1.00";
-  els.minAreaSlider.value = "50";
-  els.thinToggle.checked = true;
-  els.illumToggle.checked = true;
-  scheduleAnalysis();
+els.resetBtn.addEventListener("click", () => applyPreset("recommended"));
+
+els.swapUploadBtn.addEventListener("click", () => {
+  const prevRef = state.files.reference;
+  state.files.reference = state.files.current;
+  state.files.current = prevRef;
+  updateUploadSlotUI("reference", state.files.reference);
+  updateUploadSlotUI("current", state.files.current);
+  if (state.files.reference && state.files.current) {
+    runUploadAnalysis();
+  }
 });
 
 els.analyzeUploadBtn.addEventListener("click", runUploadAnalysis);
@@ -383,9 +516,9 @@ els.downloadBtn.addEventListener("click", () => {
   a.click();
 });
 
-bindUploadZone(els.refFileInput, els.refFileName, els.refThumb, "reference");
-bindUploadZone(els.currFileInput, els.currFileName, els.currThumb, "current");
-bindUploadZone(els.gtFileInput, els.gtFileName, els.gtThumb, "groundtruth");
+bindFilePicker(els.refFileInput, els.clearRefBtn, "reference");
+bindFilePicker(els.currFileInput, els.clearCurrBtn, "current");
+bindFilePicker(els.gtFileInput, els.clearGtBtn, "groundtruth");
 
 (async function init() {
   syncReadouts();
@@ -393,7 +526,13 @@ bindUploadZone(els.gtFileInput, els.gtFileName, els.gtThumb, "groundtruth");
     const res = await fetch("/api/datasets");
     const data = await res.json();
     state.datasets = data.datasets || {};
-    configureSampleSlider(state.mode);
+    if (Object.keys(state.datasets).length > 0) {
+      els.sceneSelect.innerHTML = Object.entries(state.datasets)
+        .map(([key, cfg]) => `<option value="${key}">${cfg.title}</option>`)
+        .join("");
+      els.sceneSelect.value = state.dataset;
+    }
+    configureDatasetControls(state.dataset);
     await runSampleAnalysis();
   } catch (err) {
     showError("Could not initialize backend datasets: " + err.message);

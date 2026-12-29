@@ -28,67 +28,111 @@
       <section class="panel">
         <div class="panel-header">
           <h2>1. Input Source</h2>
+          <span id="sourceModeBadge" class="mini-badge">Dataset</span>
         </div>
 
-        <div class="segmented-control" role="tablist" aria-label="Input source">
-          <button class="seg-btn active" data-mode="highway" type="button">Highway</button>
-          <button class="seg-btn" data-mode="office" type="button">Office</button>
-          <button class="seg-btn" data-mode="shade" type="button">Shade</button>
-          <button class="seg-btn" data-mode="pedestrians" type="button">Walkers</button>
-          <button class="seg-btn" data-mode="upload" type="button">Upload</button>
+        <div class="mode-switch" role="tablist" aria-label="Input source mode">
+          <button class="mode-btn active" data-mode="dataset" type="button">Dataset Scene</button>
+          <button class="mode-btn" data-mode="upload" type="button">Upload Images</button>
         </div>
 
-        <div id="sampleControls" class="control-block">
-          <div class="label-row">
-            <label for="frameSlider">Frame Number</label>
-            <span id="frameReadout" class="value-chip">#530</span>
+        <div id="datasetPickerPane" class="control-block">
+          <label class="field-label" for="sceneSelect">Scene Picker</label>
+          <select id="sceneSelect" class="select-input full-select">
+            <option value="highway">CDnet 2014 Highway — Outdoor Traffic</option>
+            <option value="office">CDnet 2014 Office — Indoor Room</option>
+            <option value="shade">CDnet 2014 People in Shade — Shadows</option>
+            <option value="pedestrians">CDnet 2014 Pedestrians — Park Walkway</option>
+          </select>
+          <p id="datasetHint" class="hint-text">Outdoor 2-lane traffic surveillance (320x240)</p>
+
+          <div class="frame-picker-box">
+            <div class="label-row">
+              <label for="refFrameInput">Reference Frame</label>
+              <div class="inline-picker">
+                <input id="refFrameInput" class="num-input" type="number" min="1" max="2050" value="470">
+                <button id="defaultRefBtn" class="mini-btn" type="button" title="Reset to clean empty background">Default</button>
+              </div>
+            </div>
+
+            <div class="label-row">
+              <label for="frameNumberInput">Current Frame</label>
+              <div class="inline-picker">
+                <input id="frameNumberInput" class="num-input" type="number" min="475" max="1200" value="530">
+                <span id="frameRangeLabel" class="range-hint">/ 1200</span>
+              </div>
+            </div>
+
+            <input id="frameSlider" type="range" min="475" max="1200" value="530" step="1">
+
+            <div class="frame-stepper">
+              <button class="step-btn" data-step="-10" type="button">-10</button>
+              <button class="step-btn" data-step="-1" type="button">-1</button>
+              <button id="playBtn" class="step-btn play-btn" type="button">Play</button>
+              <button class="step-btn" data-step="1" type="button">+1</button>
+              <button class="step-btn" data-step="10" type="button">+10</button>
+            </div>
           </div>
-          <input id="frameSlider" type="range" min="475" max="1200" value="530" step="1">
-          <div class="frame-stepper">
-            <button class="step-btn" data-step="-10" type="button">-10</button>
-            <button class="step-btn" data-step="-1" type="button">-1</button>
-            <button id="playBtn" class="step-btn play-btn" type="button">Play</button>
-            <button class="step-btn" data-step="1" type="button">+1</button>
-            <button class="step-btn" data-step="10" type="button">+10</button>
-          </div>
-          <p id="datasetHint" class="hint-text">Outdoor traffic surveillance compared against Reference #470.</p>
         </div>
 
-        <div id="uploadControls" class="control-block hidden">
+        <div id="uploadPickerPane" class="control-block hidden">
           <p class="hint-text">
-            Upload two frames from the <strong>same camera/scene</strong> (e.g., an empty reference frame and a current frame).
+            Pick two frames from the <strong>same camera/scene</strong>. Analysis updates automatically as soon as both are chosen.
           </p>
 
-          <label class="dropzone" for="refFileInput">
-            <input id="refFileInput" type="file" accept="image/*">
-            <div class="dropzone-body">
-              <span class="dropzone-title">Reference / Background Frame *</span>
-              <span id="refFileName" class="dropzone-sub">Click or drop JPG, PNG, BMP</span>
+          <div class="picker-card" data-slot="reference">
+            <input id="refFileInput" type="file" accept="image/*" class="hidden-file">
+            <div class="picker-main">
+              <div class="picker-meta">
+                <span class="dropzone-title">Reference / Background *</span>
+                <span id="refFileName" class="dropzone-sub">No file selected</span>
+              </div>
+              <img id="refThumb" class="thumb hidden" alt="Reference preview">
             </div>
-            <img id="refThumb" class="thumb hidden" alt="Reference preview">
-          </label>
-
-          <label class="dropzone" for="currFileInput">
-            <input id="currFileInput" type="file" accept="image/*">
-            <div class="dropzone-body">
-              <span class="dropzone-title">Current Frame to Analyze *</span>
-              <span id="currFileName" class="dropzone-sub">Click or drop JPG, PNG, BMP</span>
+            <div class="picker-actions">
+              <label class="picker-btn" for="refFileInput">Choose File</label>
+              <button id="clearRefBtn" class="mini-btn hidden" type="button">Clear</button>
             </div>
-            <img id="currThumb" class="thumb hidden" alt="Current preview">
-          </label>
+          </div>
 
-          <label class="dropzone" for="gtFileInput">
-            <input id="gtFileInput" type="file" accept="image/*">
-            <div class="dropzone-body">
-              <span class="dropzone-title">Optional Ground-Truth Mask</span>
-              <span id="gtFileName" class="dropzone-sub">Enables IoU, Precision, Recall &amp; F1</span>
+          <div class="picker-card" data-slot="current">
+            <input id="currFileInput" type="file" accept="image/*" class="hidden-file">
+            <div class="picker-main">
+              <div class="picker-meta">
+                <span class="dropzone-title">Current Frame *</span>
+                <span id="currFileName" class="dropzone-sub">No file selected</span>
+              </div>
+              <img id="currThumb" class="thumb hidden" alt="Current preview">
             </div>
-            <img id="gtThumb" class="thumb hidden" alt="Ground truth preview">
-          </label>
+            <div class="picker-actions">
+              <label class="picker-btn" for="currFileInput">Choose File</label>
+              <button id="clearCurrBtn" class="mini-btn hidden" type="button">Clear</button>
+            </div>
+          </div>
 
-          <button id="analyzeUploadBtn" class="btn btn-primary full-width" type="button">
-            Analyze Uploaded Pair
-          </button>
+          <div class="picker-card" data-slot="groundtruth">
+            <input id="gtFileInput" type="file" accept="image/*" class="hidden-file">
+            <div class="picker-main">
+              <div class="picker-meta">
+                <span class="dropzone-title">Ground-Truth Mask (Optional)</span>
+                <span id="gtFileName" class="dropzone-sub">For IoU, Precision, Recall &amp; F1</span>
+              </div>
+              <img id="gtThumb" class="thumb hidden" alt="Ground truth preview">
+            </div>
+            <div class="picker-actions">
+              <label class="picker-btn" for="gtFileInput">Choose File</label>
+              <button id="clearGtBtn" class="mini-btn hidden" type="button">Clear</button>
+            </div>
+          </div>
+
+          <div class="upload-toolbar">
+            <button id="swapUploadBtn" class="btn btn-secondary" type="button" disabled>
+              Swap Ref &harr; Curr
+            </button>
+            <button id="analyzeUploadBtn" class="btn btn-primary" type="button" disabled>
+              Analyze Pair
+            </button>
+          </div>
         </div>
       </section>
 
@@ -96,6 +140,13 @@
         <div class="panel-header">
           <h2>2. Pipeline Parameters</h2>
           <button id="resetBtn" class="text-btn" type="button">Reset</button>
+        </div>
+
+        <div class="preset-grid" aria-label="Parameter presets">
+          <button class="preset-btn active" data-preset="recommended" type="button">Balanced</button>
+          <button class="preset-btn" data-preset="shadow" type="button">Shadow-Safe</button>
+          <button class="preset-btn" data-preset="otsu" type="button">Otsu Auto</button>
+          <button class="preset-btn" data-preset="sensitive" type="button">Sensitive</button>
         </div>
 
         <div class="toggle-row">
@@ -172,7 +223,10 @@
 
       <div class="active-bar">
         <span id="sourceLabel" class="source-label">Loading initial frame...</span>
-        <span id="resolutionLabel" class="resolution-chip">--</span>
+        <div class="active-chips">
+          <span id="gtBadge" class="mini-badge hidden">Ground Truth Attached</span>
+          <span id="resolutionLabel" class="resolution-chip">--</span>
+        </div>
       </div>
 
       <div class="kpi-grid">
@@ -205,7 +259,11 @@
       </nav>
 
       <div id="tab-final" class="tab-panel active">
-        <div class="image-grid-3">
+        <div class="image-grid-2">
+          <figure class="image-card">
+            <figcaption>Reference / Background Frame</figcaption>
+            <img id="imgReference" alt="Reference frame">
+          </figure>
           <figure class="image-card">
             <figcaption>Current Frame</figcaption>
             <img id="imgCurrent" alt="Current frame">

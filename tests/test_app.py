@@ -141,3 +141,18 @@ def test_illumination_compensation_handles_exposure_shift():
     assert len(compensated.detections) == 1
     assert compensated.detections[0].area < 1500
     assert np.sum(uncompensated.cleaned_mask > 0) > np.sum(compensated.cleaned_mask > 0)
+
+
+def test_analyze_sample_custom_ref_frame():
+    res = client.post(
+        "/api/analyze-sample",
+        json={"dataset": "highway", "ref_frame": 529, "frame_num": 530},
+    )
+    assert res.status_code == 200
+    assert "Ref #529 vs Frame #530" in res.json()["source_label"]
+
+    missing = client.post(
+        "/api/analyze-sample",
+        json={"dataset": "highway", "ref_frame": 99999, "frame_num": 530},
+    )
+    assert missing.status_code == 400
