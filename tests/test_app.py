@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 import pytest
 
-from app import analyze_frame_pair, decode_uploaded_image
+from app import SAMPLE_DATASETS, _load_sample_pair, analyze_frame_pair, decode_uploaded_image
 from main import generate_synthetic_sequence
 
 
@@ -51,3 +51,11 @@ def test_analyze_frame_pair_resizes_mismatched_reference():
     out = analyze_frame_pair(ref, curr, min_area=50, apply_thinning=False)
     assert len(out.detections) == 1
     assert out.annotated_bgr.shape == (120, 160, 3)
+
+
+@pytest.mark.parametrize("dataset_key", list(SAMPLE_DATASETS))
+def test_load_sample_pair_returns_valid_frames(dataset_key):
+    ref, curr, _gt, label = _load_sample_pair(dataset_key=dataset_key)
+    assert ref.ndim == 3 and curr.ndim == 3
+    assert ref.shape == curr.shape
+    assert label

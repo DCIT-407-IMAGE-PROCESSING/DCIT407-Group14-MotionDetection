@@ -146,17 +146,42 @@ def _to_rgb(image: np.ndarray) -> np.ndarray:
     return cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
 
-def _load_sample_pair(highway_frame: int = 530) -> tuple[np.ndarray, np.ndarray, Optional[np.ndarray], str]:
-    highway_dir = Path(__file__).resolve().parent / "datasets" / "highway"
-    ref_path = highway_dir / "input" / "in000470.jpg"
-    curr_path = highway_dir / "input" / f"in{highway_frame:06d}.jpg"
-    gt_path = highway_dir / "groundtruth" / f"gt{highway_frame:06d}.png"
+SAMPLE_DATASETS = {
+    "CDnet Highway Sample": {
+        "folder": "highway",
+        "title": "CDnet 2014 Highway",
+        "ref_frame": 470,
+        "min_frame": 475,
+        "max_frame": 1200,
+        "default_frame": 530,
+    },
+    "CDnet Office Sample": {
+        "folder": "office",
+        "title": "CDnet 2014 Office",
+        "ref_frame": 570,
+        "min_frame": 575,
+        "max_frame": 2050,
+        "default_frame": 650,
+    },
+}
+
+
+def _load_sample_pair(
+    dataset_key: str = "CDnet Highway Sample",
+    frame_num: Optional[int] = None,
+) -> tuple[np.ndarray, np.ndarray, Optional[np.ndarray], str]:
+    cfg = SAMPLE_DATASETS[dataset_key]
+    selected_frame = cfg["default_frame"] if frame_num is None else frame_num
+    seq_dir = Path(__file__).resolve().parent / "datasets" / cfg["folder"]
+    ref_path = seq_dir / "input" / f"in{cfg['ref_frame']:06d}.jpg"
+    curr_path = seq_dir / "input" / f"in{selected_frame:06d}.jpg"
+    gt_path = seq_dir / "groundtruth" / f"gt{selected_frame:06d}.png"
 
     if ref_path.is_file() and curr_path.is_file():
         ref = load_frame(ref_path)
         curr = load_frame(curr_path)
         gt = load_frame(gt_path, grayscale=True) if gt_path.is_file() else None
-        return ref, curr, gt, f"CDnet 2014 Highway (Ref #470 vs Frame #{highway_frame})"
+        return ref, curr, gt, f"{cfg['title']} (Ref #{cfg['ref_frame']} vs Frame #{selected_frame})"
 
     frames, masks = generate_synthetic_sequence(num_frames=6)
     return frames[0], frames[3], masks[3], "Synthetic Traffic Demo (no local dataset found)"
@@ -172,7 +197,7 @@ def run_streamlit_app() -> None:
     )
     st.title("DCIT 407 Group 14 — Surveillance Motion Detection Demo")
     st.caption(
-        "Upload a reference/background frame and a current frame (or test with CDnet 2014 Highway) "
+        "Upload a reference/background frame and a current frame (or test with CDnet 2014 Highway / Office) "
         "to compare the Basic vs. Final 9-stage image-processing pipeline."
     )
 
@@ -180,13 +205,13 @@ def run_streamlit_app() -> None:
         st.header("1. Image Source")
         source_mode = st.radio(
             "Choose input source",
-            ("Upload Your Images", "CDnet Highway Sample"),
+            ("Upload Your Images", "CDnet Highway Sample", "CDnet Office Sample"),
         )
 
         ref_file = None
         curr_file = None
         gt_file = None
-        sample_frame_num = 530
+        sample_frame_num = None
 
         if source_mode == "Upload Your Images":
             ref_file = st.file_uploader(
@@ -202,11 +227,12 @@ def run_streamlit_app() -> None:
                 type=["png", "bmp", "jpg", "jpeg"],
             )
         else:
+            cfg = SAMPLE_DATASETS[source_mode]
             sample_frame_num = st.slider(
-                "Highway Frame Number (vs. Background #470)",
-                min_value=475,
-                max_value=1200,
-                value=530,
+                f"{cfg['title']} Frame (vs. Background #{cfg['ref_frame']})",
+                min_value=cfg["min_frame"],
+                max_value=cfg["max_frame"],
+                value=cfg["default_frame"],
                 step=1,
             )
 
@@ -236,7 +262,7 @@ def run_streamlit_app() -> None:
         if ref_file is None or curr_file is None:
             st.info(
                 "Upload both a **Reference / Background** image and a **Current** image in the sidebar "
-                "(or switch to **CDnet Highway Sample** to test immediately)."
+                "(or switch to **CDnet Highway Sample** / **CDnet Office Sample** to test immediately)."
             )
             return
         ref_frame = decode_uploaded_image(ref_file.getvalue(), grayscale=False)
@@ -244,7 +270,9 @@ def run_streamlit_app() -> None:
         gt_mask = decode_uploaded_image(gt_file.getvalue(), grayscale=True) if gt_file else None
         source_label = f"Uploaded Images ({ref_file.name} vs {curr_file.name})"
     else:
-        ref_frame, curr_frame, gt_mask, source_label = _load_sample_pair(sample_frame_num)
+        ref_frame, curr_frame, gt_mask, source_label = _load_sample_pair(
+            dataset_key=source_mode, frame_num=sample_frame_num
+        )
 
     st.subheader(f"Active Input: {source_label}")
 
