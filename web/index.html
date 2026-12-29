@@ -388,6 +388,26 @@
     </section>
   </main>
 
+  <div id="imageModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <strong id="modalTitle" class="modal-title">Image Preview</strong>
+          <span id="modalMeta" class="modal-meta"></span>
+        </div>
+        <div class="modal-actions">
+          <button id="modalPrevBtn" class="mini-btn" type="button" title="Previous image">&#8592; Prev</button>
+          <button id="modalNextBtn" class="mini-btn" type="button" title="Next image">Next &#8594;</button>
+          <button id="modalCloseBtn" class="mini-btn modal-close" type="button" title="Close (Esc)">&times; Close</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <img id="modalImg" alt="Expanded preview">
+      </div>
+    </div>
+  </div>
+
   <script src="/static/app.js"></script>
 </body>
 </html>

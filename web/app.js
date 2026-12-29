@@ -62,7 +62,41 @@ const els = {
   thinToggle: document.getElementById("thinToggle"),
   illumToggle: document.getElementById("illumToggle"),
   resetBtn: document.getElementById("resetBtn"),
+  imageModal: document.getElementById("imageModal"),
+  modalBackdrop: document.getElementById("modalBackdrop"),
+  modalImg: document.getElementById("modalImg"),
+  modalTitle: document.getElementById("modalTitle"),
+  modalMeta: document.getElementById("modalMeta"),
+  modalPrevBtn: document.getElementById("modalPrevBtn"),
+  modalNextBtn: document.getElementById("modalNextBtn"),
+  modalCloseBtn: document.getElementById("modalCloseBtn"),
 };
+
+let modalGallery = [];
+let modalIndex = 0;
+
+function openImageModal(items, index = 0) {
+  if (!items || items.length === 0) return;
+  modalGallery = items;
+  modalIndex = Math.max(0, Math.min(index, items.length - 1));
+  renderModalSlide();
+  els.imageModal.classList.remove("hidden");
+}
+
+function renderModalSlide() {
+  const item = modalGallery[modalIndex];
+  if (!item) return;
+  els.modalImg.src = item.src;
+  els.modalTitle.textContent = item.title || "Image Preview";
+  els.modalMeta.textContent = item.meta || "";
+  const multi = modalGallery.length > 1;
+  els.modalPrevBtn.classList.toggle("hidden", !multi);
+  els.modalNextBtn.classList.toggle("hidden", !multi);
+}
+
+function closeImageModal() {
+  els.imageModal.classList.add("hidden");
+}
 
 function setStatus(text, busy = false) {
   els.statusBadge.textContent = text;
@@ -521,6 +555,55 @@ els.downloadBtn.addEventListener("click", () => {
 bindFilePicker(els.refFileInput, els.clearRefBtn, "reference");
 bindFilePicker(els.currFileInput, els.clearCurrBtn, "current");
 bindFilePicker(els.gtFileInput, els.clearGtBtn, "groundtruth");
+
+[
+  { el: els.refThumb, title: "Uploaded Reference / Background", nameEl: els.refFileName },
+  { el: els.currThumb, title: "Uploaded Current Frame", nameEl: els.currFileName },
+  { el: els.gtThumb, title: "Uploaded Ground-Truth Mask", nameEl: els.gtFileName },
+].forEach(({ el, title, nameEl }) => {
+  el.title = "Click to enlarge";
+  el.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!el.src) return;
+    openImageModal([{ src: el.src, title, meta: nameEl.textContent }], 0);
+  });
+});
+
+document.querySelectorAll(".image-card img").forEach((imgEl) => {
+  imgEl.title = "Click to enlarge";
+  imgEl.addEventListener("click", () => {
+    if (!imgEl.src) return;
+    const panel = imgEl.closest(".tab-panel");
+    const cards = Array.from((panel || document).querySelectorAll(".image-card img")).filter((i) => i.src);
+    const items = cards.map((i) => ({
+      src: i.src,
+      title: i.closest(".image-card")?.querySelector("figcaption")?.textContent || "Result Preview",
+      meta: `${i.naturalWidth}x${i.naturalHeight} px`,
+    }));
+    const idx = Math.max(0, cards.indexOf(imgEl));
+    openImageModal(items, idx);
+  });
+});
+
+els.modalBackdrop.addEventListener("click", closeImageModal);
+els.modalCloseBtn.addEventListener("click", closeImageModal);
+els.modalPrevBtn.addEventListener("click", () => {
+  if (modalGallery.length <= 1) return;
+  modalIndex = (modalIndex - 1 + modalGallery.length) % modalGallery.length;
+  renderModalSlide();
+});
+els.modalNextBtn.addEventListener("click", () => {
+  if (modalGallery.length <= 1) return;
+  modalIndex = (modalIndex + 1) % modalGallery.length;
+  renderModalSlide();
+});
+document.addEventListener("keydown", (e) => {
+  if (els.imageModal.classList.contains("hidden")) return;
+  if (e.key === "Escape") closeImageModal();
+  if (e.key === "ArrowLeft") els.modalPrevBtn.click();
+  if (e.key === "ArrowRight") els.modalNextBtn.click();
+});
 
 (async function init() {
   syncReadouts();
