@@ -33,7 +33,7 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  padding: 16px 24px;
+  padding: 11px 22px;
   background: rgba(17, 24, 39, 0.92);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
@@ -94,11 +94,11 @@ body {
 
 .workspace {
   display: grid;
-  grid-template-columns: 356px 1fr;
-  gap: 22px;
-  max-width: 1540px;
+  grid-template-columns: 340px 1fr;
+  gap: 18px;
+  max-width: 1580px;
   margin: 0 auto;
-  padding: 22px 24px 40px;
+  padding: 16px 22px 28px;
 }
 
 .sidebar {
@@ -504,7 +504,7 @@ input[type="range"] {
 .content {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -548,26 +548,26 @@ input[type="range"] {
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 
 .kpi-card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 14px 16px;
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .kpi-label {
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   color: var(--muted);
 }
 
 .kpi-value {
-  font-size: 1.5rem;
+  font-size: 1.28rem;
   font-weight: 700;
 }
 
@@ -610,16 +610,22 @@ input[type="range"] {
   display: flex;
 }
 
+.image-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
 .image-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 
 .image-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 
 .compare-grid {
@@ -655,8 +661,8 @@ input[type="range"] {
 }
 
 .image-card figcaption {
-  padding: 9px 12px;
-  font-size: 0.8rem;
+  padding: 7px 10px;
+  font-size: 0.76rem;
   font-weight: 600;
   background: var(--surface-alt);
   border-bottom: 1px solid var(--border);
@@ -665,8 +671,14 @@ input[type="range"] {
 .image-card img {
   width: 100%;
   height: auto;
+  max-height: 220px;
+  object-fit: contain;
   display: block;
   background: #050811;
+}
+
+.image-card.compact img {
+  max-height: 195px;
 }
 
 .table-card {
@@ -726,6 +738,7 @@ th {
   .workspace {
     grid-template-columns: 1fr;
   }
+  .image-grid-4,
   .image-grid-3,
   .compare-grid,
   .kpi-grid {
@@ -734,6 +747,7 @@ th {
 }
 
 @media (max-width: 680px) {
+  .image-grid-4,
   .image-grid-3,
   .image-grid-2,
   .compare-grid,
