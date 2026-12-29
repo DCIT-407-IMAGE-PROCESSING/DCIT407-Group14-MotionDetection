@@ -1,152 +1,145 @@
-# DCIT 407 Group 14 — Presentation Structure & Speaker Script
+# DCIT 407 Group 14 — Simplified Presentation Script
 
-**Project Title:** Motion Detection for Surveillance Using First-Principles Image Processing  
+**Title:** Spotting and Counting Moving Objects in Surveillance Videos  
 **Course:** DCIT 407 — Image Processing (University of Ghana)  
-**Target Duration:** 12–15 minutes (8–10 min slides + 4–5 min live demo)
+**Target Time:** 12–14 minutes (8–9 min slides + 4–5 min live demo)
+
+> **Presenter tip:** Speak as if you are explaining the project to a smart friend who has never taken an image-processing class. Show the **picture first**, then explain the **idea**, and only mention a technical term if you immediately explain what it means in plain words.
 
 ---
 
-## Flow Overview at a Glance
+## Quick Timing Guide
 
-| Time | Section | Presenter Focus | Core Takeaway |
+| Time | Slide / Section | Speaker | What the Audience Should Remember |
 |---:|---|---|---|
-| `0:00 – 1:00` | **1. Introduction & Team** | Group Leader (Christian) | Problem, no-deep-learning constraint, 11-member modular architecture |
-| `1:00 – 2:00` | **2. Dataset & Ground Truth** | Dataset Lead (Nana Kwasi) | CDnet 2014 scenes (`highway`, `office`, `peopleInShade`, `pedestrians`) & label masking |
-| `2:00 – 4:30` | **3. Pipeline: Preprocessing to Motion** | Fauziya, Joel, Elliot, Sangeerth | Grayscale, normalization, Gaussian smoothing, ridge enhancement, motion extraction |
-| `4:30 – 6:30` | **4. Segmentation, Thinning & Counting** | Eyram, Shadrack, Aidan | Thresholding/Otsu, morphology, Zhang-Suen thinning, flood-fill object counting |
-| `6:30 – 8:30` | **5. Quantitative & OpenCV Results** | Emerald & Nathaniel (QA) | Kaggle benchmarks (`IoU = 0.6337`, `F1 = 0.7624`), OpenCV parity, `65/65` tests |
-| `8:30 – 13:00` | **6. Live Interactive Demo** | Group Leader / Integration | Live FastAPI Web Studio (`Highway`, `Office`, `Shade`, `Walkers`, `Upload`) + Kaggle notebook |
-| `13:00 – 14:00` | **7. Limitations & Conclusion** | Group Leader | Shadows, sparse Otsu, PTZ camera motion, key lessons learned |
+| `0:00 – 0:45` | **1–2. Intro & Problem** | Christian | Raw video subtraction gets tricked by noise, shadows, and lighting |
+| `0:45 – 1:45` | **3. Test Videos** | Nana Kwasi | We tested on 6 real CCTV scenes, each with an "answer sheet" |
+| `1:45 – 3:45` | **4–5. Cleaning the Image** | Christian, Fauziya, Joel, Elliot | Make brightness fair, blur out noise, sharpen edges |
+| `3:45 – 5:45` | **6–7. Finding & Counting** | Sangeerth, Eyram, Shadrack, Aidan | Compare to empty background, drop shadows/dots, box & count |
+| `5:45 – 7:45` | **8–9. Results & Tests** | Emerald & Nathaniel | Extra steps boosted accuracy from 67% → 76% (up to 95% on Office); 70/70 tests pass |
+| `7:45 – 12:30` | **10. Live Web Demo** | Christian | Show the fixes working live in our web app |
+| `12:30 – 13:30` | **11. Wrap-Up & Q&A** | Christian | What worked, what's still tricky, what comes next |
 
 ---
 
-## Detailed Slide-by-Slide Script & Transitions
+## Slide-by-Slide Plain-English Script
 
-### Slide 1 — Title & Group Overview (~30s)
-- **What to say:**  
-  *"Good day. We are Group 14, and our DCIT 407 project is a surveillance motion detection and object-counting system built from first principles using Python and NumPy, and benchmarked directly against OpenCV."*
-- **Key point:** Every stage is modular, mathematically transparent, and integrated end-to-end without relying on pretrained deep-learning detectors.
+### Slide 1 — Title & Team (~30s)
+*"Good day everyone. We are Group 14. For DCIT 407, we built a system that watches surveillance video, spots moving cars and people, draws boxes around them, and counts them. Instead of using AI or pretrained models, we wrote every step ourselves in Python so we truly understand how the computer sees motion. All 11 of us owned a specific piece of the system."*
 
 ---
 
-### Slide 2 — Problem Statement & Objectives (~45s)
-- **Transition:** *"To understand why we built this pipeline, let's look at the challenge we set out to solve."*
-- **What to say:**  
-  *"Raw frame subtraction in surveillance cameras fails quickly—sensor noise, swaying trees, shadows, and camera exposure changes all create false alarms. Our goal was to design a classical image-processing pipeline where each stage—from normalization and smoothing to morphology and connected-component labeling—was implemented from scratch in NumPy, verified against OpenCV, and measured quantitatively."*
+### Slide 2 — The Problem & Our Goal (~30s)
+*"At first, detecting motion sounds easy: just subtract the last picture from the new picture and see what changed. In real life, that breaks right away. Blowing leaves, camera static, shadows, and changing room lights all look like movement to a computer. Our goal was to build a step-by-step cleanup pipeline that ignores those distractions and only boxes the real moving objects."*
 
 ---
 
-### Slide 3 — Dataset & Evaluation Protocol (~1 min)
-- **Speaker:** Nana Kwasi Agyiri (`nanak32`)
-- **Transition:** *"To test our system fairly under real surveillance conditions, we evaluated it on the CDnet 2014 benchmark dataset."*
-- **What to say:**  
-  *"We used four sequences from CDnet 2014: **Highway** for outdoor traffic, **Office** for indoor surveillance with exposure drift, **People in Shade** for strong outdoor shadows, and **Pedestrians** for multi-person park scenes. Every frame includes pixel-level ground truth and a Region of Interest mask (`ROI.bmp`). In CDnet ground truth, `255` marks moving foreground, `0` is static background, `50` represents hard shadows, and `85` and `170` represent out-of-ROI or unknown boundary pixels, which our evaluation module (`parse_cdnet_groundtruth`) cleanly excludes from scoring."*
+### Slide 3 — The 6 Real Videos We Tested (~1 min)
+**Speaker:** Nana Kwasi Agyiri (`nanak32`)  
+*"We tested our work on **6 real CCTV videos** from the CDnet 2014 dataset:*
+- ***Highway*** — cars moving on a road with swaying trees.
+- ***Office*** — a person walking indoors while the camera adjusts brightness.
+- ***People in Shade*** — pedestrians walking through strong sunlight and shadows.
+- ***Pedestrians*** — people walking in a park.
+- ***Bus Station*** — commuters near doorways and shadows.
+- ***PETS2006*** — people inside a busy train station.
+
+*Each video comes with a hand-drawn 'answer sheet' mask: white means something really moved, black means background, and gray means 'ignore this edge or shadow.' That lets us grade our system fairly, pixel by pixel."*
 
 ---
 
-### Slide 4 — End-to-End 9-Stage Architecture (~45s)
-- **Speaker:** Christian Agyapong (`ChristianAgyapong`)
-- **Transition:** *"Once the frames are loaded, each image flows through a standardized 9-stage pipeline."*
-- **What to say:**  
-  *"All 11 modules communicate through a clean NumPy array contract: raw BGR frames are converted to normalized `float32` grayscale arrays in `[0, 1]`, filtered and enhanced, converted into `uint8 {0, 255}` binary motion masks, and finally passed into our connected-component detector and evaluation engine."*
+### Slide 4 — Our System in One Picture (~45s)
+**Speaker:** Christian Agyapong (`ChristianAgyapong`)  
+*"Think of our pipeline like a clean assembly line with 9 steps. A color frame goes in, gets turned black-and-white, gets cleaned up, gets compared to the empty background, turns into a clean black-and-white cutout of the moving object, and finally gets boxed, counted, and graded against the answer sheet."*
 
 ---
 
-### Slide 5 — Image Enhancement Stages (Normalization, Smoothing, Ridge Enhancement) (~1.5 min)
-- **Speakers:** Fauziya Adjeley Adjei (`Fauziyaadjeley`), Asuako Joel Kwadwo Peprah (`Joel-on10`), Elliot Elorm Nutsuakor (`FFSELLIOT`)
-- **Transition:** *"Before extracting motion, we first prepare and enhance each frame across three stages."*
-- **What to say:**
-  1. **Grayscale & Normalization (Fauziya):** *"We convert BGR frames to luminance using ITU-R BT.601 weights and apply min-max and z-score normalization in NumPy (`src/normalization.py`). In our interactive studio, we also added median exposure-gain compensation so gradual indoor camera brightness changes don't trigger static walls."*
-  2. **Gaussian Smoothing (Joel):** *"We construct a normalized 2-D Gaussian kernel (`5×5`, `sigma=1.0`) from first principles and convolve it over edge-padded frames (`src/smoothing.py`) to suppress camera grain and minor foliage jitter."*
-  3. **Ridge Enhancement (Elliot):** *"Using custom 3×3 Sobel gradients and a Laplacian filter (`src/ridge_enhancement.py`), we blend structural edge responses back into the smoothed frame (`alpha = 0.25`) so moving vehicle and pedestrian boundaries stand out crisply against asphalt and indoor walls."*
-- **Visual cue:** Point to **Panels 1–3** of `docs/kaggle_stage_progression_530.png`.
+### Slide 5 — Preparing & Cleaning the Image (~1.5 min)
+**Speakers:** Fauziya (`Fauziyaadjeley`), Joel (`Joel-on10`), Elliot (`FFSELLIOT`)
+- **Grayscale & Normalization (Fauziya):**  
+  *"First, we turn the image black-and-white because brightness tells us most of what moved, and we stretch the brightness to a clean 0-to-1 scale. We also added a **brightness-matching step**: if an indoor camera makes the whole room 17% brighter, we adjust our reference photo to match—otherwise the white walls look like giant moving objects."*
+- **Smoothing (Joel):**  
+  *"Next, we apply a gentle blur—called **Gaussian smoothing**—using a 5×5 grid of numbers we calculated ourselves. Think of it like slightly squinting at a noisy photo: tiny camera speckles and flickering leaves disappear, while real cars and people stay clear."*
+- **Edge Sharpening / Ridge Enhancement (Elliot):**  
+  *"After smoothing, we gently boost the edges of objects using our own edge-finding filters (**Sobel and Laplacian**). This keeps the outline of a car or person sharp so we don't lose it against the road or wall."*
+- **Visual cue:** Point to Panels 1, 2, and 3 of `docs/kaggle_stage_progression_530.png`.
 
 ---
 
-### Slide 6 — Motion Extraction, Binarization, Morphology & Thinning (~1.5 min)
-- **Speakers:** Sangeerth Shyjith (`Project-manager421`), Eyram Mami Araba Kumah (`Miz-Data06`), Shadrack Dorkenoo (`shadyOg`)
-- **Transition:** *"With enhanced frames ready, we separate moving objects from the background and clean up the resulting masks."*
-- **What to say:**
-  1. **Motion Extraction (Sangeerth):** *"We implemented three methods in `src/motion_extraction.py`: consecutive frame differencing, fixed/median background subtraction, and adaptive running-average background subtraction (`alpha = 0.05`). On static cameras, median and fixed background models preserve full object silhouettes much better than consecutive frame differencing."*
-  2. **Binarization (Eyram):** *"Motion intensity maps are converted into binary masks (`src/binarization.py`, `src/motion_binarization.py`) using either fixed thresholding or custom Otsu thresholding, which maximizes between-class variance without OpenCV."*
-  3. **Morphology & Thinning (Shadrack):** *"In `src/thinning.py` and `src/motion_morphology.py`, we apply custom `3×3` erosion and dilation (morphological opening to erase isolated pixel noise, closing to fill interior holes) followed by iterative Zhang-Suen thinning to extract 1-pixel structural skeletons."*
-- **Visual cue:** Point to **Panels 4–5** of `docs/kaggle_stage_progression_530.png`.
+### Slide 6 — Spotting Motion & Cleaning the Mask (~1.5 min)
+**Speakers:** Sangeerth (`Project-manager421`), Eyram (`Miz-Data06`), Shadrack (`shadyOg`)
+- **Finding What Moved (Sangeerth):**  
+  *"We compared three ways to find motion. Comparing **last frame to now** only catches the edges of a moving car and misses the middle. Comparing **now to an empty background** catches the whole car. We also built an **adaptive background** that slowly learns gradual lighting changes over time."*
+- **Black-and-White Decision / Thresholding (Eyram):**  
+  *"Next, we decide which pixel changes are big enough to count as movement—white for moving, black for still. We built both a manual cutoff slider and **Otsu auto-threshold**, which tries to pick the cutoff automatically. We also added a **shadow filter**: shadows make a surface darker without changing its color, so ignoring color-unchanged areas removes fake shadow lines."*
+- **Cleanup & Thinning (Shadrack):**  
+  *"Then we use two simple shape filters called **opening and closing**—shrinking white blobs slightly erases lone dust dots, and expanding them back fills tiny holes inside a car. Finally, **thinning** shaves the blob down to a neat 1-pixel outline so we can inspect its shape."*
+- **Visual cue:** Point to Panels 4 and 5 of `docs/kaggle_stage_progression_530.png`.
 
 ---
 
-### Slide 7 — Object Detection & Counting (~45s)
-- **Speaker:** Aidan Be-ir (`Beaidan5`)
-- **Transition:** *"Next, we turn the cleaned binary mask into countable objects."*
-- **What to say:**  
-  *"In `src/object_detection.py`, we implemented Breadth-First Search flood-fill connected-component labeling in NumPy supporting both 4- and 8-connectivity. By filtering regions with `min_area` (e.g., `50` pixels) and optional `max_area`, small residual speckles are discarded, and each remaining object receives a bounding box, area measurement, and sequential object ID."*
-- **Visual cue:** Point to **Panel 6** of `docs/kaggle_stage_progression_530.png`.
+### Slide 7 — Drawing Boxes & Counting (~45s)
+**Speaker:** Aidan Be-ir (`Beaidan5`)  
+*"Once we have a clean white cutout of what moved, our counter works like the paint-bucket tool in Paint: it clicks a white pixel and collects every white pixel touching it into one group. We throw away tiny groups smaller than our minimum size, draw a green box around each real group, give it a number, and list its position and size."*
+- **Visual cue:** Point to Panel 6 of `docs/kaggle_stage_progression_530.png`.
 
 ---
 
-### Slide 8 — Quantitative Results on CDnet 2014 Highway (~1 min)
-- **Speaker:** Emerald Aryee (`akosuaamponsah`)
-- **Transition:** *"To measure whether each stage actually improves performance, we benchmarked the system on Kaggle across 101 CDnet Highway frames (`470–570`) using IoU, Precision, Recall, and F1-score."*
-- **What to say:**
-  - *"On the motion-only baseline (`frames 521–570`), Fixed Background Subtraction achieved `F1 = 0.6519` (`IoU = 0.4835`), outperforming Adaptive Background (`F1 = 0.5833`) and Frame Differencing (`F1 = 0.1802`), because frame differencing misses slow or interior object pixels (`Recall = 0.1012`)."*
-  - *"When we ran the **full 9-stage pipeline** in `notebooks/full_pipeline_kaggle.ipynb`, adding normalization, Gaussian smoothing, and ridge enhancement (`alpha = 0.25`) raised **Mean F1 from `0.6733` to `0.7624`** and **Mean IoU from `0.5283` to `0.6337`**, with **`0.8279` Precision** at `12.59 ms/frame`."*
-  - *"We also saw why global Otsu thresholding breaks down on sparse consecutive frame differences (`F1 = 0.0722`, `47.96` false detections/frame): when almost no pixels move, Otsu forces a bimodal split across background noise."*
-- **Visual cue:** Show `docs/comparison_530.png` (green = TP, red = FP, blue = FN) alongside the Kaggle metrics table.
+### Slide 8 — Did Our Extra Steps Actually Help? (~1 min)
+**Speaker:** Emerald Aryee (`akosuaamponsah`)  
+*"Yes—the numbers proved it on **101 real Highway frames** run on Kaggle:*
+- *Basic background subtraction got a **67% F1 score** (a balanced grade between catching real cars and avoiding false alarms).*
+- *When we added our smoothing and edge sharpening, F1 jumped to **76%**, overlap (IoU) jumped from **53% to 63%**, and **83%** of our detected pixels were actually cars.*
+- *We also learned an important failure case: combining frame-to-frame difference with auto-threshold collapsed to **7% F1** with **48 fake boxes per frame**, because when almost nothing moves, auto-threshold splits tiny noise into fake objects.*
+
+*And in our web app, adding the **brightness fix** and **shadow filter** solved real errors:*
+- ***Office (`#1050`):*** dropped from **11 boxes (39% F1)** to **3 boxes on the person (95% F1)**.*
+- ***People in Shade (`#250 → #450`):*** dropped from **12 boxes (48% F1)** to **1 box on the person (73% F1)**.*
+- ***Pedestrians (`#450`):*** **92–97% F1**. ***PETS2006 (`#650`):*** **83% F1**."*
+- **Visual cue:** Show `docs/comparison_530.png` (green = got it right, red = false alarm, blue = missed).
 
 ---
 
-### Slide 9 — Custom NumPy vs. OpenCV Parity & QA (~1 min)
-- **Speaker:** Nathaniel Edem Aguze (`Nemesis05-nkay`)
-- **Transition:** *"Beyond accuracy, we verified every custom NumPy implementation against OpenCV and automated tests."*
-- **What to say:**
-  - *"On Highway Frame 530, our custom NumPy implementations achieved **exact zero difference** against OpenCV on Normalization, Frame Differencing, Otsu Thresholding, Morphological Opening, and Connected-Component Object Counts."*
-  - *"Gaussian Smoothing (`0.1837`) and Ridge Enhancement (`0.0741`) show minor expected differences due to edge vs. reflect-101 border padding. As expected, C++-backed OpenCV runs roughly `2×–7×` faster (e.g., `1.69 ms` vs. `12.44 ms` for connected components), while our NumPy code remains fast enough for real-time-scale analysis and fully transparent."*
-  - *"All modules are backed by **`65` automated `pytest` tests** covering edge cases, invalid inputs, OpenCV parity, and API endpoints."*
+### Slide 9 — Does Our Code Match OpenCV? & Testing (~1 min)
+**Speaker:** Nathaniel Edem Aguze (`Nemesis05-nkay`)  
+*"To be sure our from-scratch math was actually right, we compared every stage against OpenCV—the industry-standard library:*
+- *We got **zero difference** on brightness scaling, frame difference, auto-thresholding, dot cleanup, and object counts.*
+- *Smoothing and edge sharpening differed slightly only along the very outer border of the image.*
+- *As expected, OpenCV runs faster—for example, counting objects took **1.7 ms** in OpenCV versus **12.4 ms** in our Python code—because OpenCV is written in C++.*
+- *Finally, we wrote **70 automated tests** (`pytest`), and all **70 pass**."*
 
 ---
 
 ### Slide 10 — Live Interactive Demo (~4–5 min)
-- **Presenter:** Christian Agyapong (with quick commentary from relevant module owners)
-- **Transition:** *"Now we'll demonstrate the system live—first verifying our automated tests, then running our custom FastAPI studio across multiple real-world scenes."*
+**Presenter:** Christian Agyapong  
+*"Let's see it working live!"*
 
-1. **Step 1 — Verify QA Suite (`15s`):**
-   ```powershell
-   python -m pytest -q
-   ```
-   Point out **`65 passed`** in seconds.
-
-2. **Step 2 — Launch Studio (`python app.py` → `http://127.0.0.1:8501`):**
-   - **Scene 1 (`Highway`, Frame `#530` vs `#470`):**
-     - Open **Basic vs. Final Comparison** tab: show how Basic leaves tree-leaf & guardrail speckles (`IoU = 0.225`, `F1 = 0.368`) while Final removes background clutter and nearly doubles IoU & Precision (`F1 ≈ 0.59` single-frame; `0.76` with median background).
-     - Click **Shadow-Safe** preset to show how threshold tuning reduces shadow halos.
-   - **Scene 2 (`Office`, Frame `#1050` vs `#570`):**
-     - Show clean person detection (`3` boxes, `IoU = 0.9012`, `F1 = 0.9480`).
-     - Toggle **Auto-Exposure Compensation** OFF (`11` false wall/whiteboard/paper boxes, `IoU = 0.2439`) → ON (`3` clean boxes, `IoU = 0.9012`) to demonstrate illumination invariance live.
-   - **Scene 3 (`People in Shade`, Frame `#750` vs `#430`):**
-     - Explain outdoor cast-shadow challenges (`F1 = 0.8512`) and demonstrate **Stage-by-Stage Progression** tab.
-   - **Scene 4 (`Pedestrians`, Frame `#450` vs `#300`):**
-     - Show `F1 = 0.9676` on multiple pedestrians and click **Play** to animate frames live.
-   - **Upload Mode + Lightbox:**
-     - Switch to **Upload Images**, pick a Reference + Current + Ground-Truth file, click **Analyze Pair**, and click any image card to open the enlarged lightbox view (`←`/`→`).
-
-3. **Step 3 — Full-Sequence Kaggle Proof (`30s`):**
-   - Briefly display `notebooks/full_pipeline_kaggle.ipynb` showing the 101-frame Highway benchmark outputs saved from Kaggle.
+1. **Quick test check (15s):** Run `python -m pytest -q` → show **`70 passed`**.
+2. **Open our custom Web Studio (`python app.py` → `http://127.0.0.1:8501`):**
+   - **Highway (`#530` vs `#470`):** Click **Basic vs. Final Comparison** → *"Notice how Basic leaves white speckles in the trees; Final wipes them out and nearly doubles our accuracy score."*
+   - **Office (`#1050` vs `#570`):** Toggle **Auto-Exposure Compensation** OFF → *"Look at all the fake boxes on the bright walls and whiteboard."* Toggle ON → *"Instant cleanup: only the person is boxed (`95%` F1)."*
+   - **People in Shade (`#250` → `#450`):** Toggle **Chromaticity Shadow Suppression** OFF → ON → *"Notice how the moving diagonal sunlight stripe disappears while the walking person stays boxed."*
+   - **Pedestrians / Bus Station / PETS2006:** Switch scene in the dropdown and press **Play** so the audience sees real indoor and outdoor scenes working smoothly.
+   - **Upload Images:** Pick a Reference + Current + Ground-Truth image, click **Analyze Pair** (show it waits for your click), and click any thumbnail or output image to enlarge it with the lightbox popup.
+3. **Kaggle Proof (30s):** Open `notebooks/full_pipeline_kaggle.ipynb` to confirm the full 101-frame benchmark.
 
 ---
 
-### Slide 11 — Limitations, Future Work & Conclusion (~45s)
-- **Speaker:** Christian Agyapong
-- **What to say:**  
-  *"To conclude, while classical image processing performs strongly on stationary cameras—reaching `0.76` F1 on Highway and `0.90–0.97` F1 on Office and Pedestrians—our experiments highlighted three clear limitations: cast shadows attached to objects, global Otsu thresholding on empty frame differences, and camera-motion sensitivity on PTZ cameras. Adding HSV chromaticity shadow removal, homography alignment for moving cameras, and multi-frame object tracking are natural next steps. Thank you, and we welcome your questions."*
+### Slide 11 — Challenges, Next Steps & Conclusion (~45s)
+**Speaker:** Christian Agyapong  
+*"To wrap up, classical image processing works remarkably well when a camera stays still—reaching **76% F1** on Highway and up to **95–97% F1** on indoor and walking scenes. Three honest challenges remain: heavy shadows directly touching an object, auto-thresholding on nearly empty frames, and moving/panning cameras. Next steps would be stronger shadow handling, image alignment for moving cameras, and keeping track of each object's ID from frame to frame. Thank you—we're happy to take your questions!"*
 
 ---
 
-## Anticipated Q&A (Quick Cheat Sheet)
+## Simple Answers for Likely Questions
 
-1. **"Why did you implement everything in NumPy if OpenCV already has these functions?"**  
-   *Answer:* Course requirement and engineering understanding—building from first principles let us verify the math (kernels, Otsu variance, BFS flood-fill, Zhang-Suen thinning) and prove exact numerical parity (`0` diff on 5 of 7 stages) while quantifying OpenCV's C++ speed advantage.
-2. **"Why did `Frame Diff + Otsu` score `0.0722` F1 on Kaggle?"**  
-   *Answer:* Otsu assumes a bimodal histogram. When consecutive frames have very small motion, almost all pixels are near zero, so Otsu splits faint camera/compression noise across the road into dozens of false blobs (`47.96` objects/frame).
-3. **"Why did `Office` have false boxes at frame 1050 until you enabled Auto-Exposure Compensation?"**  
-   *Answer:* The indoor camera's auto-exposure raised room brightness by ~17% between frame 570 and 1050. Scaling the reference frame by the median intensity ratio canceled the global lighting drift, lifting `F1` from `0.39` to `0.95`.
-4. **"Why is the Kaggle Highway F1 (`0.7624`) higher than the single-frame UI (`~0.59`)?"**  
-   *Answer:* The full pipeline (`main.py` / Kaggle) builds a temporal **median background model** across 101 frames, whereas the interactive UI compares a single chosen reference frame (`#470`) so users can upload just two images.
+1. **"What does IoU mean?"**  
+   *Plain answer:* *"How much our white shape overlaps with the real answer sheet—100% means a perfect match, 0% means no overlap."*
+2. **"What is the difference between Precision, Recall, and F1?"**  
+   *Plain answer:* *"Precision asks 'when we say something moved, were we right?' Recall asks 'of everything that really moved, how much did we catch?' F1 combines both into one single grade."*
+3. **"Why write everything in NumPy instead of just calling OpenCV?"**  
+   *Plain answer:* *"Both to learn the math properly and to verify our code directly against OpenCV—which matched to zero difference on five of our seven checked steps."*
+4. **"Why doesn't the app work if I upload two totally different photos?"**  
+   *Plain answer:* *"Because our system looks for what **changed** inside the same camera view. If the whole background is different, every pixel looks like it moved."*
+5. **"Why was Highway higher on Kaggle (`76%`) than single-frame mode in the app (`~59%`)?"**  
+   *Plain answer:* *"Kaggle builds a cleaner average background from 101 frames, whereas the app lets you compare any single reference photo to any current photo."*
