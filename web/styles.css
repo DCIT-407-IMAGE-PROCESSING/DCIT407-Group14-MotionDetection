@@ -94,11 +94,11 @@ body {
 
 .workspace {
   display: grid;
-  grid-template-columns: 340px 1fr;
+  grid-template-columns: 324px 1fr;
   gap: 18px;
-  max-width: 1580px;
+  max-width: 1720px;
   margin: 0 auto;
-  padding: 16px 22px 28px;
+  padding: 14px 20px 24px;
 }
 
 .sidebar {
@@ -671,14 +671,14 @@ input[type="range"] {
 .image-card img {
   width: 100%;
   height: auto;
-  max-height: 220px;
+  max-height: 275px;
   object-fit: contain;
   display: block;
   background: #050811;
 }
 
 .image-card.compact img {
-  max-height: 195px;
+  max-height: 255px;
 }
 
 .table-card {
