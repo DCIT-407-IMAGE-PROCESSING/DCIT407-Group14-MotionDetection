@@ -194,6 +194,7 @@ DCIT407-Group14-MotionDetection/
 │   └── READ.md
 │
 ├── tests/
+│   ├── test_app.py
 │   ├── test_motion_binarization.py
 │   ├── test_motion_extraction.py
 │   ├── test_motion_morphology.py
@@ -210,6 +211,7 @@ DCIT407-Group14-MotionDetection/
 ├── presentations/
 │   └── presentation-outline.md        # Slide-by-slide presentation structure
 │
+├── app.py                             # Interactive Streamlit web UI (upload images or test CDnet)
 ├── main.py                            # End-to-end CLI & pipeline runner (CDnet or synthetic --demo)
 ├── pyproject.toml                     # Pytest configuration
 ├── requirements.txt
@@ -230,19 +232,25 @@ DCIT407-Group14-MotionDetection/
    python -m pytest -v
    ```
 
-3. **Run the offline synthetic demo pipeline:**
+3. **Launch the interactive web upload demo:**
+
+   ```bash
+   python -m streamlit run app.py
+   ```
+
+4. **Run the offline synthetic demo pipeline:**
 
    ```bash
    python main.py --demo --thin --save-vis outputs/demo_comparison.png
    ```
 
-4. **Run on CDnet 2014 Highway frames locally:**
+5. **Run on CDnet 2014 Highway frames locally:**
 
    ```bash
    python main.py --input-dir datasets/highway/input --gt-dir datasets/highway/groundtruth --roi datasets/highway/ROI.bmp --ridge-alpha 0.25 --thin --save-vis outputs/highway_comparison.png
    ```
 
-5. **Run on Kaggle:** Open [notebooks/full_pipeline_kaggle.ipynb](notebooks/full_pipeline_kaggle.ipynb), attach a CDnet 2014 dataset (`highway/input`, `highway/groundtruth`, `ROI.bmp`), enable Internet for `git clone`, and click **Run All**.
+6. **Run on Kaggle:** Open [notebooks/full_pipeline_kaggle.ipynb](notebooks/full_pipeline_kaggle.ipynb), attach a CDnet 2014 dataset (`highway/input`, `highway/groundtruth`, `ROI.bmp`), enable Internet for `git clone`, and click **Run All**.
 
 ## Performance Evaluation
 
