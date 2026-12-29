@@ -338,12 +338,14 @@ async function runUploadAnalysis() {
 function scheduleAnalysis() {
   syncReadouts();
   clearTimeout(state.debounceTimer);
-  state.debounceTimer = setTimeout(() => {
-    if (state.sourceMode === "upload") {
-      if (state.files.reference && state.files.current) runUploadAnalysis();
-    } else {
-      runSampleAnalysis();
+  if (state.sourceMode === "upload") {
+    if (state.files.reference && state.files.current) {
+      setStatus("Click Analyze Pair");
     }
+    return;
+  }
+  state.debounceTimer = setTimeout(() => {
+    runSampleAnalysis();
   }, 120);
 }
 
@@ -353,7 +355,9 @@ function bindFilePicker(inputEl, clearBtn, slotKey) {
     state.files[slotKey] = file || null;
     updateUploadSlotUI(slotKey, state.files[slotKey]);
     if (state.files.reference && state.files.current) {
-      runUploadAnalysis();
+      setStatus("Click Analyze Pair");
+    } else {
+      setStatus("Ready");
     }
   };
 
@@ -387,9 +391,7 @@ document.querySelectorAll(".mode-btn").forEach((btn) => {
       els.datasetPickerPane.classList.add("hidden");
       els.uploadPickerPane.classList.remove("hidden");
       showError("");
-      if (state.files.reference && state.files.current) {
-        runUploadAnalysis();
-      }
+      setStatus(state.files.reference && state.files.current ? "Click Analyze Pair" : "Ready");
     } else {
       els.sourceModeBadge.textContent = "Dataset";
       els.uploadPickerPane.classList.add("hidden");
@@ -502,7 +504,7 @@ els.swapUploadBtn.addEventListener("click", () => {
   updateUploadSlotUI("reference", state.files.reference);
   updateUploadSlotUI("current", state.files.current);
   if (state.files.reference && state.files.current) {
-    runUploadAnalysis();
+    setStatus("Click Analyze Pair");
   }
 });
 
