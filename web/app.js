@@ -41,6 +41,7 @@ const els = {
   minAreaSlider: document.getElementById("minAreaSlider"),
   minAreaReadout: document.getElementById("minAreaReadout"),
   thinToggle: document.getElementById("thinToggle"),
+  illumToggle: document.getElementById("illumToggle"),
   resetBtn: document.getElementById("resetBtn"),
 };
 
@@ -68,6 +69,7 @@ function readParams() {
     smooth_sigma: parseFloat(els.sigmaSlider.value),
     min_area: parseInt(els.minAreaSlider.value, 10),
     apply_thinning: els.thinToggle.checked,
+    normalize_illumination: els.illumToggle.checked,
   };
 }
 
@@ -356,6 +358,7 @@ els.playBtn.addEventListener("click", () => {
   els.sigmaSlider,
   els.minAreaSlider,
   els.thinToggle,
+  els.illumToggle,
 ].forEach((el) => el.addEventListener("input", scheduleAnalysis));
 
 els.resetBtn.addEventListener("click", () => {
@@ -366,6 +369,7 @@ els.resetBtn.addEventListener("click", () => {
   els.sigmaSlider.value = "1.00";
   els.minAreaSlider.value = "50";
   els.thinToggle.checked = true;
+  els.illumToggle.checked = true;
   scheduleAnalysis();
 });
 

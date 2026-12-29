@@ -82,6 +82,7 @@ class SampleAnalyzeRequest(BaseModel):
     smooth_sigma: float = 1.0
     min_area: int = 50
     apply_thinning: bool = True
+    normalize_illumination: bool = True
 
 
 def decode_uploaded_image(file_bytes: bytes, grayscale: bool = False) -> np.ndarray:
@@ -116,6 +117,7 @@ def analyze_frame_pair(
     use_morphology: bool = True,
     apply_thinning: bool = True,
     min_area: int = 50,
+    normalize_illumination: bool = True,
 ) -> AnalysisOutput:
     """Run the configurable motion-detection pipeline on a reference and current frame."""
     t0 = time.perf_counter()
@@ -124,6 +126,11 @@ def analyze_frame_pair(
     # Scale both frames on a shared [0, 1] intensity range so entering objects do not shift road brightness.
     ref_norm = np.clip(to_grayscale_custom(ref) / 255.0, 0.0, 1.0).astype(np.float32)
     curr_norm = np.clip(to_grayscale_custom(current_frame) / 255.0, 0.0, 1.0).astype(np.float32)
+
+    if normalize_illumination:
+        # Match global exposure gain using median pixel ratio so static walls don't trigger under auto-exposure.
+        gain = float(np.median((curr_norm + 0.02) / (ref_norm + 0.02)))
+        ref_norm = np.clip(ref_norm * gain, 0.0, 1.0).astype(np.float32)
 
     if use_smoothing:
         ref_proc = gaussian_smooth_custom(ref_norm, ksize=smooth_ksize, sigma=smooth_sigma)
@@ -245,6 +252,7 @@ def _build_comparison_payload(
     smooth_sigma: float,
     min_area: int,
     apply_thinning: bool,
+    normalize_illumination: bool = True,
 ) -> dict:
     if smooth_ksize not in (3, 5, 7):
         raise ValueError("smooth_ksize must be 3, 5, or 7")
@@ -262,6 +270,7 @@ def _build_comparison_payload(
         use_morphology=False,
         apply_thinning=False,
         min_area=min_area,
+        normalize_illumination=False,
     )
     final_out = analyze_frame_pair(
         reference_frame=ref_frame,
@@ -276,6 +285,7 @@ def _build_comparison_payload(
         use_morphology=True,
         apply_thinning=apply_thinning,
         min_area=min_area,
+        normalize_illumination=normalize_illumination,
     )
 
     stage5_img = final_out.thinned_mask if final_out.thinned_mask is not None else final_out.motion_score
@@ -371,6 +381,7 @@ def analyze_sample(req: SampleAnalyzeRequest) -> dict:
             smooth_sigma=req.smooth_sigma,
             min_area=req.min_area,
             apply_thinning=req.apply_thinning,
+            normalize_illumination=req.normalize_illumination,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -388,6 +399,7 @@ async def analyze_upload(
     smooth_sigma: float = Form(1.0),
     min_area: int = Form(50),
     apply_thinning: bool = Form(True),
+    normalize_illumination: bool = Form(True),
 ) -> dict:
     try:
         ref_bytes = await reference.read()
@@ -413,6 +425,7 @@ async def analyze_upload(
             smooth_sigma=smooth_sigma,
             min_area=min_area,
             apply_thinning=apply_thinning,
+            normalize_illumination=normalize_illumination,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

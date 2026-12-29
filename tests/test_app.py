@@ -128,3 +128,16 @@ def test_analyze_upload_endpoint():
         },
     )
     assert bad.status_code == 400
+
+
+def test_illumination_compensation_handles_exposure_shift():
+    ref = np.full((80, 80, 3), 100, dtype=np.uint8)
+    curr = np.full((80, 80, 3), 130, dtype=np.uint8)  # +30% camera exposure drift
+    curr[25:55, 25:55] = 240  # single moving object
+
+    uncompensated = analyze_frame_pair(ref, curr, normalize_illumination=False, min_area=50)
+    compensated = analyze_frame_pair(ref, curr, normalize_illumination=True, min_area=50)
+
+    assert len(compensated.detections) == 1
+    assert compensated.detections[0].area < 1500
+    assert np.sum(uncompensated.cleaned_mask > 0) > np.sum(compensated.cleaned_mask > 0)
