@@ -70,6 +70,24 @@ SAMPLE_DATASETS = {
         "max_frame": 1099,
         "default_frame": 450,
     },
+    "busstation": {
+        "folder": "busStation",
+        "title": "CDnet 2014 Bus Station",
+        "description": "Outdoor bus station commuters & shadows (360x240)",
+        "ref_frame": 295,
+        "min_frame": 300,
+        "max_frame": 1250,
+        "default_frame": 550,
+    },
+    "pets2006": {
+        "folder": "PETS2006",
+        "title": "CDnet 2014 PETS2006",
+        "description": "Indoor train station concourse surveillance (720x576)",
+        "ref_frame": 295,
+        "min_frame": 300,
+        "max_frame": 1200,
+        "default_frame": 650,
+    },
 }
 
 

@@ -9,7 +9,7 @@ const state = {
   sourceMode: "dataset",
   dataset: "highway",
   datasets: {},
-  frameByDataset: { highway: 530, office: 650, shade: 750, pedestrians: 450 },
+  frameByDataset: { highway: 530, office: 650, shade: 750, pedestrians: 450, busstation: 550, pets2006: 650 },
   refByDataset: {},
   playTimer: null,
   debounceTimer: null,
