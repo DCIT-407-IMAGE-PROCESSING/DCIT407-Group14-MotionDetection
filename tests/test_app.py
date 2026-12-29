@@ -83,10 +83,10 @@ def test_web_ui_and_datasets_endpoints():
     ds = client.get("/api/datasets")
     assert ds.status_code == 200
     body = ds.json()["datasets"]
-    assert "highway" in body and "office" in body and "shade" in body
+    assert {"highway", "office", "shade", "pedestrians"}.issubset(body)
 
 
-@pytest.mark.parametrize("dataset_key", ["highway", "office", "shade"])
+@pytest.mark.parametrize("dataset_key", ["highway", "office", "shade", "pedestrians"])
 def test_analyze_sample_endpoint(dataset_key):
     res = client.post(
         "/api/analyze-sample",

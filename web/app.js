@@ -1,7 +1,7 @@
 const state = {
   mode: "highway",
   datasets: {},
-  frameByDataset: { highway: 530, office: 650, shade: 750 },
+  frameByDataset: { highway: 530, office: 650, shade: 750, pedestrians: 450 },
   playTimer: null,
   debounceTimer: null,
   lastPayload: null,

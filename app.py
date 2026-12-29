@@ -61,6 +61,15 @@ SAMPLE_DATASETS = {
         "max_frame": 1199,
         "default_frame": 750,
     },
+    "pedestrians": {
+        "folder": "pedestrians",
+        "title": "CDnet 2014 Pedestrians",
+        "description": "Park walkway pedestrians & cyclist (360x240)",
+        "ref_frame": 300,
+        "min_frame": 305,
+        "max_frame": 1099,
+        "default_frame": 450,
+    },
 }
 
 
