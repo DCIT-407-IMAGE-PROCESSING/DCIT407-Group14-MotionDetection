@@ -1,7 +1,8 @@
-"""Interactive Streamlit web demo for DCIT 407 Group 14 Motion Detection."""
+"""Custom FastAPI web studio for DCIT 407 Group 14 Motion Detection."""
 
 from __future__ import annotations
 
+import base64
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,6 +10,11 @@ from typing import Optional
 
 import cv2
 import numpy as np
+import uvicorn
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from main import generate_synthetic_sequence
 from src.binarization import otsu_threshold_custom, threshold_custom
@@ -23,6 +29,30 @@ from src.thinning import (
     morph_open_custom,
     zhang_suen_thinning_custom,
 )
+
+BASE_DIR = Path(__file__).resolve().parent
+WEB_DIR = BASE_DIR / "web"
+
+SAMPLE_DATASETS = {
+    "highway": {
+        "folder": "highway",
+        "title": "CDnet 2014 Highway",
+        "description": "Outdoor 2-lane traffic surveillance (320x240)",
+        "ref_frame": 470,
+        "min_frame": 475,
+        "max_frame": 1200,
+        "default_frame": 530,
+    },
+    "office": {
+        "folder": "office",
+        "title": "CDnet 2014 Office",
+        "description": "Indoor office surveillance (360x240)",
+        "ref_frame": 570,
+        "min_frame": 575,
+        "max_frame": 2050,
+        "default_frame": 650,
+    },
+}
 
 
 @dataclass
@@ -40,6 +70,18 @@ class AnalysisOutput:
     annotated_bgr: np.ndarray
     metrics: Optional[EvaluationMetrics]
     elapsed_ms: float
+
+
+class SampleAnalyzeRequest(BaseModel):
+    dataset: str = "highway"
+    frame_num: Optional[int] = None
+    use_otsu: bool = False
+    threshold_value: float = 0.10
+    ridge_alpha: float = 0.25
+    smooth_ksize: int = 5
+    smooth_sigma: float = 1.0
+    min_area: int = 50
+    apply_thinning: bool = True
 
 
 def decode_uploaded_image(file_bytes: bytes, grayscale: bool = False) -> np.ndarray:
@@ -140,39 +182,15 @@ def analyze_frame_pair(
     )
 
 
-def _to_rgb(image: np.ndarray) -> np.ndarray:
-    if image.ndim == 2:
-        return image
-    return cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-
-
-SAMPLE_DATASETS = {
-    "CDnet Highway Sample": {
-        "folder": "highway",
-        "title": "CDnet 2014 Highway",
-        "ref_frame": 470,
-        "min_frame": 475,
-        "max_frame": 1200,
-        "default_frame": 530,
-    },
-    "CDnet Office Sample": {
-        "folder": "office",
-        "title": "CDnet 2014 Office",
-        "ref_frame": 570,
-        "min_frame": 575,
-        "max_frame": 2050,
-        "default_frame": 650,
-    },
-}
-
-
 def _load_sample_pair(
-    dataset_key: str = "CDnet Highway Sample",
+    dataset_key: str = "highway",
     frame_num: Optional[int] = None,
 ) -> tuple[np.ndarray, np.ndarray, Optional[np.ndarray], str]:
+    if dataset_key not in SAMPLE_DATASETS:
+        raise KeyError(f"Unknown sample dataset: {dataset_key}")
     cfg = SAMPLE_DATASETS[dataset_key]
     selected_frame = cfg["default_frame"] if frame_num is None else frame_num
-    seq_dir = Path(__file__).resolve().parent / "datasets" / cfg["folder"]
+    seq_dir = BASE_DIR / "datasets" / cfg["folder"]
     ref_path = seq_dir / "input" / f"in{cfg['ref_frame']:06d}.jpg"
     curr_path = seq_dir / "input" / f"in{selected_frame:06d}.jpg"
     gt_path = seq_dir / "groundtruth" / f"gt{selected_frame:06d}.png"
@@ -181,100 +199,57 @@ def _load_sample_pair(
         ref = load_frame(ref_path)
         curr = load_frame(curr_path)
         gt = load_frame(gt_path, grayscale=True) if gt_path.is_file() else None
-        return ref, curr, gt, f"{cfg['title']} (Ref #{cfg['ref_frame']} vs Frame #{selected_frame})"
+        return ref, curr, gt, f"{cfg['title']} · Ref #{cfg['ref_frame']} vs Frame #{selected_frame}"
 
     frames, masks = generate_synthetic_sequence(num_frames=6)
-    return frames[0], frames[3], masks[3], "Synthetic Traffic Demo (no local dataset found)"
+    ref = np.full_like(frames[0], 60)
+    ref[45:75, :, :] = 90
+    return ref, frames[3], masks[3], f"{cfg['title']} (Synthetic Fallback — dataset not found locally)"
 
 
-def run_streamlit_app() -> None:
-    import pandas as pd
-    import streamlit as st
+def _encode_png_data_url(image: np.ndarray) -> str:
+    arr = np.asarray(image)
+    if arr.dtype != np.uint8:
+        arr = np.clip(np.rint(arr * 255.0 if float(np.max(arr)) <= 1.0 else arr), 0, 255).astype(np.uint8)
+    ok, buf = cv2.imencode(".png", arr)
+    if not ok:
+        raise RuntimeError("Failed to encode image as PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
 
-    st.set_page_config(
-        page_title="DCIT 407 Motion Detection Demo",
-        layout="wide",
-    )
-    st.title("DCIT 407 Group 14 — Surveillance Motion Detection Demo")
-    st.caption(
-        "Upload a reference/background frame and a current frame (or test with CDnet 2014 Highway / Office) "
-        "to compare the Basic vs. Final 9-stage image-processing pipeline."
-    )
 
-    with st.sidebar:
-        st.header("1. Image Source")
-        source_mode = st.radio(
-            "Choose input source",
-            ("Upload Your Images", "CDnet Highway Sample", "CDnet Office Sample"),
-        )
+def _serialize_metrics(metrics: Optional[EvaluationMetrics]) -> Optional[dict]:
+    if metrics is None:
+        return None
+    return {
+        "tp": metrics.tp,
+        "fp": metrics.fp,
+        "fn": metrics.fn,
+        "tn": metrics.tn,
+        "iou": round(metrics.iou, 4),
+        "precision": round(metrics.precision, 4),
+        "recall": round(metrics.recall, 4),
+        "f1": round(metrics.f1, 4),
+        "accuracy": round(metrics.accuracy, 4),
+    }
 
-        ref_file = None
-        curr_file = None
-        gt_file = None
-        sample_frame_num = None
 
-        if source_mode == "Upload Your Images":
-            ref_file = st.file_uploader(
-                "Reference / Background (or Previous) Frame",
-                type=["jpg", "jpeg", "png", "bmp"],
-            )
-            curr_file = st.file_uploader(
-                "Current Frame to Analyze",
-                type=["jpg", "jpeg", "png", "bmp"],
-            )
-            gt_file = st.file_uploader(
-                "Optional Ground-Truth Mask (for IoU / F1)",
-                type=["png", "bmp", "jpg", "jpeg"],
-            )
-        else:
-            cfg = SAMPLE_DATASETS[source_mode]
-            sample_frame_num = st.slider(
-                f"{cfg['title']} Frame (vs. Background #{cfg['ref_frame']})",
-                min_value=cfg["min_frame"],
-                max_value=cfg["max_frame"],
-                value=cfg["default_frame"],
-                step=1,
-            )
-
-        st.header("2. Pipeline Parameters")
-        use_otsu = st.checkbox("Use Otsu Auto-Threshold", value=False)
-        threshold_val = st.slider(
-            "Fixed Threshold",
-            min_value=0.02,
-            max_value=0.40,
-            value=0.10,
-            step=0.01,
-            disabled=use_otsu,
-        )
-        ridge_alpha = st.slider(
-            "Ridge Enhancement Weight (alpha)",
-            min_value=0.0,
-            max_value=0.60,
-            value=0.25,
-            step=0.05,
-        )
-        smooth_ksize = st.select_slider("Gaussian Kernel Size", options=[3, 5, 7], value=5)
-        smooth_sigma = st.slider("Gaussian Sigma", min_value=0.5, max_value=2.5, value=1.0, step=0.25)
-        min_area = st.slider("Minimum Object Area (pixels)", min_value=10, max_value=300, value=50, step=5)
-        apply_thinning = st.checkbox("Apply Zhang-Suen Thinning", value=True)
-
-    if source_mode == "Upload Your Images":
-        if ref_file is None or curr_file is None:
-            st.info(
-                "Upload both a **Reference / Background** image and a **Current** image in the sidebar "
-                "(or switch to **CDnet Highway Sample** / **CDnet Office Sample** to test immediately)."
-            )
-            return
-        ref_frame = decode_uploaded_image(ref_file.getvalue(), grayscale=False)
-        curr_frame = decode_uploaded_image(curr_file.getvalue(), grayscale=False)
-        gt_mask = decode_uploaded_image(gt_file.getvalue(), grayscale=True) if gt_file else None
-        source_label = f"Uploaded Images ({ref_file.name} vs {curr_file.name})"
-    else:
-        ref_frame, curr_frame, gt_mask, source_label = _load_sample_pair(
-            dataset_key=source_mode, frame_num=sample_frame_num
-        )
-
-    st.subheader(f"Active Input: {source_label}")
+def _build_comparison_payload(
+    ref_frame: np.ndarray,
+    curr_frame: np.ndarray,
+    gt_mask: Optional[np.ndarray],
+    source_label: str,
+    use_otsu: bool,
+    threshold_value: float,
+    ridge_alpha: float,
+    smooth_ksize: int,
+    smooth_sigma: float,
+    min_area: int,
+    apply_thinning: bool,
+) -> dict:
+    if smooth_ksize not in (3, 5, 7):
+        raise ValueError("smooth_ksize must be 3, 5, or 7")
+    if min_area <= 0:
+        raise ValueError("min_area must be greater than zero")
 
     basic_out = analyze_frame_pair(
         reference_frame=ref_frame,
@@ -283,12 +258,11 @@ def run_streamlit_app() -> None:
         use_smoothing=False,
         ridge_alpha=0.0,
         use_otsu=use_otsu,
-        threshold_value=threshold_val,
+        threshold_value=threshold_value,
         use_morphology=False,
         apply_thinning=False,
         min_area=min_area,
     )
-
     final_out = analyze_frame_pair(
         reference_frame=ref_frame,
         current_frame=curr_frame,
@@ -298,101 +272,151 @@ def run_streamlit_app() -> None:
         smooth_sigma=smooth_sigma,
         ridge_alpha=ridge_alpha,
         use_otsu=use_otsu,
-        threshold_value=threshold_val,
+        threshold_value=threshold_value,
         use_morphology=True,
         apply_thinning=apply_thinning,
         min_area=min_area,
     )
 
-    tab_final, tab_stages, tab_compare = st.tabs(
-        ["Final Detection", "Stage-by-Stage Progression", "Basic vs. Final Comparison"]
-    )
+    stage5_img = final_out.thinned_mask if final_out.thinned_mask is not None else final_out.motion_score
+    stage5_label = "5. Zhang-Suen Thinned Skeleton" if final_out.thinned_mask is not None else "5. Motion Score Map"
 
-    with tab_final:
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Detected Objects", len(final_out.detections))
-        m2.metric("Processing Time", f"{final_out.elapsed_ms:.1f} ms")
-        if final_out.metrics is not None:
-            m3.metric("IoU", f"{final_out.metrics.iou:.4f}")
-            m4.metric("F1-Score", f"{final_out.metrics.f1:.4f}")
-        else:
-            m3.metric("Resolution", f"{curr_frame.shape[1]}x{curr_frame.shape[0]}")
-            m4.metric("Ridge Alpha", f"{ridge_alpha:.2f}")
-
-        c1, c2, c3 = st.columns(3)
-        c1.image(_to_rgb(curr_frame), caption="Current Frame", use_container_width=True)
-        c2.image(final_out.cleaned_mask, caption="Final Cleaned Motion Mask", use_container_width=True)
-        c3.image(
-            _to_rgb(final_out.annotated_bgr),
-            caption=f"Detected Objects ({len(final_out.detections)})",
-            use_container_width=True,
-        )
-
-        if final_out.detections:
-            det_rows = [
-                {"Object #": idx, "x": d.x, "y": d.y, "Width": d.width, "Height": d.height, "Area (px)": d.area}
+    return {
+        "source_label": source_label,
+        "resolution": f"{curr_frame.shape[1]}x{curr_frame.shape[0]}",
+        "has_groundtruth": gt_mask is not None,
+        "images": {
+            "reference": _encode_png_data_url(ref_frame),
+            "current": _encode_png_data_url(curr_frame),
+            "groundtruth": _encode_png_data_url(gt_mask) if gt_mask is not None else None,
+            "smoothed": _encode_png_data_url(final_out.smoothed),
+            "ridge": _encode_png_data_url(final_out.ridge_enhanced),
+            "stage5": _encode_png_data_url(stage5_img),
+            "stage5_label": stage5_label,
+            "basic_mask": _encode_png_data_url(basic_out.cleaned_mask),
+            "basic_annotated": _encode_png_data_url(basic_out.annotated_bgr),
+            "final_mask": _encode_png_data_url(final_out.cleaned_mask),
+            "final_annotated": _encode_png_data_url(final_out.annotated_bgr),
+        },
+        "basic": {
+            "object_count": len(basic_out.detections),
+            "elapsed_ms": round(basic_out.elapsed_ms, 2),
+            "metrics": _serialize_metrics(basic_out.metrics),
+        },
+        "final": {
+            "object_count": len(final_out.detections),
+            "elapsed_ms": round(final_out.elapsed_ms, 2),
+            "metrics": _serialize_metrics(final_out.metrics),
+            "detections": [
+                {
+                    "id": idx,
+                    "x": d.x,
+                    "y": d.y,
+                    "width": d.width,
+                    "height": d.height,
+                    "area": d.area,
+                }
                 for idx, d in enumerate(final_out.detections, start=1)
-            ]
-            st.dataframe(pd.DataFrame(det_rows), use_container_width=True, hide_index=True)
+            ],
+        },
+    }
 
-    with tab_stages:
-        r1c1, r1c2, r1c3 = st.columns(3)
-        r1c1.image(_to_rgb(curr_frame), caption="1. Original Frame", use_container_width=True)
-        r1c2.image(final_out.smoothed, caption="2. Normalized + Smoothed", clamp=True, use_container_width=True)
-        r1c3.image(final_out.ridge_enhanced, caption="3. Ridge Enhanced", clamp=True, use_container_width=True)
 
-        r2c1, r2c2, r2c3 = st.columns(3)
-        r2c1.image(final_out.cleaned_mask, caption="4. Cleaned Binary Mask", use_container_width=True)
-        if final_out.thinned_mask is not None:
-            r2c2.image(final_out.thinned_mask, caption="5. Zhang-Suen Thinned", use_container_width=True)
-        else:
-            r2c2.image(final_out.motion_score, caption="5. Motion Score Map", clamp=True, use_container_width=True)
-        r2c3.image(
-            _to_rgb(final_out.annotated_bgr),
-            caption=f"6. Final Detections ({len(final_out.detections)})",
-            use_container_width=True,
+api = FastAPI(title="DCIT 407 Motion Detection Studio")
+if WEB_DIR.is_dir():
+    api.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
+
+
+@api.get("/")
+def serve_index() -> FileResponse:
+    index_path = WEB_DIR / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(status_code=404, detail="Frontend assets not found")
+    return FileResponse(index_path)
+
+
+@api.get("/health")
+def health_check() -> dict:
+    return {"status": "ok"}
+
+
+@api.get("/api/datasets")
+def list_datasets() -> dict:
+    datasets = {}
+    for key, cfg in SAMPLE_DATASETS.items():
+        seq_dir = BASE_DIR / "datasets" / cfg["folder"]
+        available = (seq_dir / "input").is_dir()
+        datasets[key] = {**cfg, "available": available}
+    return {"datasets": datasets}
+
+
+@api.post("/api/analyze-sample")
+def analyze_sample(req: SampleAnalyzeRequest) -> dict:
+    if req.dataset not in SAMPLE_DATASETS:
+        raise HTTPException(status_code=400, detail=f"Unknown dataset '{req.dataset}'")
+    try:
+        ref_frame, curr_frame, gt_mask, source_label = _load_sample_pair(
+            dataset_key=req.dataset,
+            frame_num=req.frame_num,
         )
-
-    with tab_compare:
-        bcol, fcol = st.columns(2)
-        bcol.markdown("### Basic Approach (Raw Diff + Threshold)")
-        bcol.image(basic_out.cleaned_mask, caption="Basic Mask", use_container_width=True)
-        bcol.image(
-            _to_rgb(basic_out.annotated_bgr),
-            caption=f"Basic Detections ({len(basic_out.detections)})",
-            use_container_width=True,
+        return _build_comparison_payload(
+            ref_frame=ref_frame,
+            curr_frame=curr_frame,
+            gt_mask=gt_mask,
+            source_label=source_label,
+            use_otsu=req.use_otsu,
+            threshold_value=req.threshold_value,
+            ridge_alpha=req.ridge_alpha,
+            smooth_ksize=req.smooth_ksize,
+            smooth_sigma=req.smooth_sigma,
+            min_area=req.min_area,
+            apply_thinning=req.apply_thinning,
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        fcol.markdown("### Final Pipeline (Smooth + Ridge + Morphology)")
-        fcol.image(final_out.cleaned_mask, caption="Final Mask", use_container_width=True)
-        fcol.image(
-            _to_rgb(final_out.annotated_bgr),
-            caption=f"Final Detections ({len(final_out.detections)})",
-            use_container_width=True,
+
+@api.post("/api/analyze-upload")
+async def analyze_upload(
+    reference: UploadFile = File(...),
+    current: UploadFile = File(...),
+    groundtruth: Optional[UploadFile] = File(None),
+    use_otsu: bool = Form(False),
+    threshold_value: float = Form(0.10),
+    ridge_alpha: float = Form(0.25),
+    smooth_ksize: int = Form(5),
+    smooth_sigma: float = Form(1.0),
+    min_area: int = Form(50),
+    apply_thinning: bool = Form(True),
+) -> dict:
+    try:
+        ref_bytes = await reference.read()
+        curr_bytes = await current.read()
+        ref_frame = decode_uploaded_image(ref_bytes, grayscale=False)
+        curr_frame = decode_uploaded_image(curr_bytes, grayscale=False)
+        gt_mask = None
+        if groundtruth is not None:
+            gt_bytes = await groundtruth.read()
+            if gt_bytes:
+                gt_mask = decode_uploaded_image(gt_bytes, grayscale=True)
+
+        source_label = f"Uploaded · {reference.filename or 'reference'} vs {current.filename or 'current'}"
+        return _build_comparison_payload(
+            ref_frame=ref_frame,
+            curr_frame=curr_frame,
+            gt_mask=gt_mask,
+            source_label=source_label,
+            use_otsu=use_otsu,
+            threshold_value=threshold_value,
+            ridge_alpha=ridge_alpha,
+            smooth_ksize=smooth_ksize,
+            smooth_sigma=smooth_sigma,
+            min_area=min_area,
+            apply_thinning=apply_thinning,
         )
-
-        rows = [
-            {
-                "Pipeline": "Basic (No Smooth / Ridge / Morph)",
-                "Objects": len(basic_out.detections),
-                "Time (ms)": round(basic_out.elapsed_ms, 2),
-                "IoU": round(basic_out.metrics.iou, 4) if basic_out.metrics else "-",
-                "Precision": round(basic_out.metrics.precision, 4) if basic_out.metrics else "-",
-                "Recall": round(basic_out.metrics.recall, 4) if basic_out.metrics else "-",
-                "F1": round(basic_out.metrics.f1, 4) if basic_out.metrics else "-",
-            },
-            {
-                "Pipeline": f"Final (Smooth + Ridge alpha={ridge_alpha:.2f} + Morph)",
-                "Objects": len(final_out.detections),
-                "Time (ms)": round(final_out.elapsed_ms, 2),
-                "IoU": round(final_out.metrics.iou, 4) if final_out.metrics else "-",
-                "Precision": round(final_out.metrics.precision, 4) if final_out.metrics else "-",
-                "Recall": round(final_out.metrics.recall, 4) if final_out.metrics else "-",
-                "F1": round(final_out.metrics.f1, 4) if final_out.metrics else "-",
-            },
-        ]
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 if __name__ == "__main__":
-    run_streamlit_app()
+    uvicorn.run(api, host="127.0.0.1", port=8501)

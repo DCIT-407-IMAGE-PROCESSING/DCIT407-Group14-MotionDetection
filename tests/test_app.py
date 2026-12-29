@@ -1,9 +1,19 @@
 import cv2
 import numpy as np
 import pytest
+from fastapi.testclient import TestClient
 
-from app import SAMPLE_DATASETS, _load_sample_pair, analyze_frame_pair, decode_uploaded_image
+from app import (
+    SAMPLE_DATASETS,
+    _load_sample_pair,
+    analyze_frame_pair,
+    api,
+    decode_uploaded_image,
+)
 from main import generate_synthetic_sequence
+
+
+client = TestClient(api)
 
 
 def test_decode_uploaded_image_roundtrip():
@@ -59,3 +69,62 @@ def test_load_sample_pair_returns_valid_frames(dataset_key):
     assert ref.ndim == 3 and curr.ndim == 3
     assert ref.shape == curr.shape
     assert label
+
+
+def test_web_ui_and_datasets_endpoints():
+    home = client.get("/")
+    assert home.status_code == 200
+    assert "Surveillance Motion Detection Studio" in home.text
+
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.json() == {"status": "ok"}
+
+    ds = client.get("/api/datasets")
+    assert ds.status_code == 200
+    body = ds.json()["datasets"]
+    assert "highway" in body and "office" in body
+
+
+@pytest.mark.parametrize("dataset_key", ["highway", "office"])
+def test_analyze_sample_endpoint(dataset_key):
+    res = client.post(
+        "/api/analyze-sample",
+        json={"dataset": dataset_key, "threshold_value": 0.10, "ridge_alpha": 0.25},
+    )
+    assert res.status_code == 200
+    payload = res.json()
+    assert payload["images"]["final_annotated"].startswith("data:image/png;base64,")
+    assert "object_count" in payload["final"]
+
+
+def test_analyze_upload_endpoint():
+    frames, masks = generate_synthetic_sequence(num_frames=5)
+    ref = np.full_like(frames[0], 60)
+    ref[45:75, :, :] = 90
+    _, ref_buf = cv2.imencode(".png", ref)
+    _, curr_buf = cv2.imencode(".png", frames[3])
+    _, gt_buf = cv2.imencode(".png", masks[3])
+
+    res = client.post(
+        "/api/analyze-upload",
+        files={
+            "reference": ("ref.png", ref_buf.tobytes(), "image/png"),
+            "current": ("curr.png", curr_buf.tobytes(), "image/png"),
+            "groundtruth": ("gt.png", gt_buf.tobytes(), "image/png"),
+        },
+        data={"threshold_value": "0.10", "ridge_alpha": "0.25", "min_area": "40"},
+    )
+    assert res.status_code == 200
+    payload = res.json()
+    assert payload["has_groundtruth"] is True
+    assert payload["final"]["object_count"] == 2
+
+    bad = client.post(
+        "/api/analyze-upload",
+        files={
+            "reference": ("bad.png", b"not-an-image", "image/png"),
+            "current": ("curr.png", curr_buf.tobytes(), "image/png"),
+        },
+    )
+    assert bad.status_code == 400

@@ -211,7 +211,12 @@ DCIT407-Group14-MotionDetection/
 ├── presentations/
 │   └── presentation-outline.md        # Slide-by-slide presentation structure
 │
-├── app.py                             # Interactive Streamlit web UI (upload images or test CDnet)
+├── web/
+│   ├── index.html                     # Custom surveillance motion-detection web UI
+│   ├── styles.css
+│   └── app.js
+│
+├── app.py                             # FastAPI + Uvicorn server for the interactive web studio
 ├── main.py                            # End-to-end CLI & pipeline runner (CDnet or synthetic --demo)
 ├── pyproject.toml                     # Pytest configuration
 ├── requirements.txt
@@ -232,11 +237,12 @@ DCIT407-Group14-MotionDetection/
    python -m pytest -v
    ```
 
-3. **Launch the interactive web upload demo:**
+3. **Launch the interactive web studio:**
 
    ```bash
-   python -m streamlit run app.py
+   python app.py
    ```
+   Then open `http://127.0.0.1:8501` in your browser to test CDnet Highway, CDnet Office, or upload your own frames.
 
 4. **Run the offline synthetic demo pipeline:**
 

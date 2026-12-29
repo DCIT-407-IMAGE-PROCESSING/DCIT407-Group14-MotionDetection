@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DCIT 407 · Surveillance Motion Detection Studio</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">DCIT 407</div>
+      <div>
+        <h1>Surveillance Motion Detection Studio</h1>
+        <p class="subtitle">Group 14 · First-Principles NumPy 9-Stage Image Processing Pipeline</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="statusBadge" class="status-pill">Ready</span>
+      <button id="downloadBtn" class="btn btn-secondary" type="button" disabled>
+        Download Annotated PNG
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>1. Input Source</h2>
+        </div>
+
+        <div class="segmented-control" role="tablist" aria-label="Input source">
+          <button class="seg-btn active" data-mode="highway" type="button">Highway</button>
+          <button class="seg-btn" data-mode="office" type="button">Office</button>
+          <button class="seg-btn" data-mode="upload" type="button">Upload</button>
+        </div>
+
+        <div id="sampleControls" class="control-block">
+          <div class="label-row">
+            <label for="frameSlider">Frame Number</label>
+            <span id="frameReadout" class="value-chip">#530</span>
+          </div>
+          <input id="frameSlider" type="range" min="475" max="1200" value="530" step="1">
+          <div class="frame-stepper">
+            <button class="step-btn" data-step="-10" type="button">-10</button>
+            <button class="step-btn" data-step="-1" type="button">-1</button>
+            <button id="playBtn" class="step-btn play-btn" type="button">Play</button>
+            <button class="step-btn" data-step="1" type="button">+1</button>
+            <button class="step-btn" data-step="10" type="button">+10</button>
+          </div>
+          <p id="datasetHint" class="hint-text">Outdoor traffic surveillance compared against Reference #470.</p>
+        </div>
+
+        <div id="uploadControls" class="control-block hidden">
+          <p class="hint-text">
+            Upload two frames from the <strong>same camera/scene</strong> (e.g., an empty reference frame and a current frame).
+          </p>
+
+          <label class="dropzone" for="refFileInput">
+            <input id="refFileInput" type="file" accept="image/*">
+            <div class="dropzone-body">
+              <span class="dropzone-title">Reference / Background Frame *</span>
+              <span id="refFileName" class="dropzone-sub">Click or drop JPG, PNG, BMP</span>
+            </div>
+            <img id="refThumb" class="thumb hidden" alt="Reference preview">
+          </label>
+
+          <label class="dropzone" for="currFileInput">
+            <input id="currFileInput" type="file" accept="image/*">
+            <div class="dropzone-body">
+              <span class="dropzone-title">Current Frame to Analyze *</span>
+              <span id="currFileName" class="dropzone-sub">Click or drop JPG, PNG, BMP</span>
+            </div>
+            <img id="currThumb" class="thumb hidden" alt="Current preview">
+          </label>
+
+          <label class="dropzone" for="gtFileInput">
+            <input id="gtFileInput" type="file" accept="image/*">
+            <div class="dropzone-body">
+              <span class="dropzone-title">Optional Ground-Truth Mask</span>
+              <span id="gtFileName" class="dropzone-sub">Enables IoU, Precision, Recall &amp; F1</span>
+            </div>
+            <img id="gtThumb" class="thumb hidden" alt="Ground truth preview">
+          </label>
+
+          <button id="analyzeUploadBtn" class="btn btn-primary full-width" type="button">
+            Analyze Uploaded Pair
+          </button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>2. Pipeline Parameters</h2>
+          <button id="resetBtn" class="text-btn" type="button">Reset</button>
+        </div>
+
+        <div class="toggle-row">
+          <span>Use Otsu Auto-Threshold</span>
+          <label class="switch">
+            <input id="otsuToggle" type="checkbox">
+            <span class="slider-round"></span>
+          </label>
+        </div>
+
+        <div class="control-block">
+          <div class="label-row">
+            <label for="threshSlider">Fixed Threshold</label>
+            <span id="threshReadout" class="value-chip">0.10</span>
+          </div>
+          <input id="threshSlider" type="range" min="0.02" max="0.40" value="0.10" step="0.01">
+        </div>
+
+        <div class="control-block">
+          <div class="label-row">
+            <label for="ridgeSlider">Ridge Enhancement (alpha)</label>
+            <span id="ridgeReadout" class="value-chip">0.25</span>
+          </div>
+          <input id="ridgeSlider" type="range" min="0.00" max="0.60" value="0.25" step="0.05">
+        </div>
+
+        <div class="control-block">
+          <div class="label-row">
+            <label for="ksizeSelect">Gaussian Kernel</label>
+            <select id="ksizeSelect" class="select-input">
+              <option value="3">3 x 3</option>
+              <option value="5" selected>5 x 5</option>
+              <option value="7">7 x 7</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="control-block">
+          <div class="label-row">
+            <label for="sigmaSlider">Gaussian Sigma</label>
+            <span id="sigmaReadout" class="value-chip">1.00</span>
+          </div>
+          <input id="sigmaSlider" type="range" min="0.50" max="2.50" value="1.00" step="0.25">
+        </div>
+
+        <div class="control-block">
+          <div class="label-row">
+            <label for="minAreaSlider">Min Object Area (px)</label>
+            <span id="minAreaReadout" class="value-chip">50</span>
+          </div>
+          <input id="minAreaSlider" type="range" min="10" max="300" value="50" step="5">
+        </div>
+
+        <div class="toggle-row">
+          <span>Zhang-Suen Thinning</span>
+          <label class="switch">
+            <input id="thinToggle" type="checkbox" checked>
+            <span class="slider-round"></span>
+          </label>
+        </div>
+      </section>
+    </aside>
+
+    <section class="content">
+      <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+
+      <div class="active-bar">
+        <span id="sourceLabel" class="source-label">Loading initial frame...</span>
+        <span id="resolutionLabel" class="resolution-chip">--</span>
+      </div>
+
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">Detected Objects</span>
+          <strong id="kpiObjects" class="kpi-value">--</strong>
+          <span id="kpiObjectsSub" class="kpi-sub">Connected components</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Processing Time</span>
+          <strong id="kpiTime" class="kpi-value">--</strong>
+          <span id="kpiTimeSub" class="kpi-sub">Full 9-stage latency</span>
+        </article>
+        <article class="kpi-card">
+          <span id="kpiThirdLabel" class="kpi-label">IoU Score</span>
+          <strong id="kpiThirdValue" class="kpi-value">--</strong>
+          <span id="kpiThirdSub" class="kpi-sub">Overlap vs. ground truth</span>
+        </article>
+        <article class="kpi-card">
+          <span id="kpiFourthLabel" class="kpi-label">F1-Score</span>
+          <strong id="kpiFourthValue" class="kpi-value">--</strong>
+          <span id="kpiFourthSub" class="kpi-sub">Precision-Recall balance</span>
+        </article>
+      </div>
+
+      <nav class="view-tabs" role="tablist">
+        <button class="view-tab active" data-tab="final" type="button">Final Detection</button>
+        <button class="view-tab" data-tab="stages" type="button">Stage-by-Stage Progression</button>
+        <button class="view-tab" data-tab="compare" type="button">Basic vs. Final Comparison</button>
+      </nav>
+
+      <div id="tab-final" class="tab-panel active">
+        <div class="image-grid-3">
+          <figure class="image-card">
+            <figcaption>Current Frame</figcaption>
+            <img id="imgCurrent" alt="Current frame">
+          </figure>
+          <figure class="image-card">
+            <figcaption>Final Cleaned Motion Mask</figcaption>
+            <img id="imgFinalMask" alt="Final motion mask">
+          </figure>
+          <figure class="image-card highlight">
+            <figcaption>Detected Objects &amp; Bounding Boxes</figcaption>
+            <img id="imgFinalAnnotated" alt="Final annotated detections">
+          </figure>
+        </div>
+
+        <div class="table-card">
+          <div class="table-header">
+            <h3>Detected Regions</h3>
+            <span id="tableCountBadge" class="value-chip">0 objects</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Object #</th>
+                  <th>X</th>
+                  <th>Y</th>
+                  <th>Width</th>
+                  <th>Height</th>
+                  <th>Area (px)</th>
+                </tr>
+              </thead>
+              <tbody id="detectionsBody">
+                <tr><td colspan="6" class="empty-cell">No detections loaded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-stages" class="tab-panel">
+        <div class="image-grid-3">
+          <figure class="image-card">
+            <figcaption>1. Original Input Frame</figcaption>
+            <img id="stage1Img" alt="Original frame">
+          </figure>
+          <figure class="image-card">
+            <figcaption>2. Grayscale + Gaussian Smoothed</figcaption>
+            <img id="stage2Img" alt="Normalized and smoothed">
+          </figure>
+          <figure class="image-card">
+            <figcaption>3. Sobel + Laplacian Ridge Enhanced</figcaption>
+            <img id="stage3Img" alt="Ridge enhanced">
+          </figure>
+          <figure class="image-card">
+            <figcaption>4. Cleaned Binary Motion Mask</figcaption>
+            <img id="stage4Img" alt="Cleaned binary mask">
+          </figure>
+          <figure class="image-card">
+            <figcaption id="stage5Caption">5. Zhang-Suen Thinned Skeleton</figcaption>
+            <img id="stage5Img" alt="Thinned skeleton">
+          </figure>
+          <figure class="image-card highlight">
+            <figcaption id="stage6Caption">6. Final Object Detections</figcaption>
+            <img id="stage6Img" alt="Final object detections">
+          </figure>
+        </div>
+      </div>
+
+      <div id="tab-compare" class="tab-panel">
+        <div class="compare-grid">
+          <div class="compare-column">
+            <h3>Basic Approach (Raw Subtraction + Threshold)</h3>
+            <div class="image-grid-2">
+              <figure class="image-card">
+                <figcaption>Basic Motion Mask</figcaption>
+                <img id="cmpBasicMask" alt="Basic mask">
+              </figure>
+              <figure class="image-card">
+                <figcaption id="cmpBasicCaption">Basic Detections</figcaption>
+                <img id="cmpBasicAnnotated" alt="Basic detections">
+              </figure>
+            </div>
+          </div>
+
+          <div class="compare-column">
+            <h3>Final Pipeline (Smoothing + Ridge + Morphology)</h3>
+            <div class="image-grid-2">
+              <figure class="image-card">
+                <figcaption>Final Motion Mask</figcaption>
+                <img id="cmpFinalMask" alt="Final mask">
+              </figure>
+              <figure class="image-card highlight">
+                <figcaption id="cmpFinalCaption">Final Detections</figcaption>
+                <img id="cmpFinalAnnotated" alt="Final detections">
+              </figure>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <div class="table-header">
+            <h3>Quantitative Basic vs. Final Breakdown</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Pipeline Variant</th>
+                  <th>Objects</th>
+                  <th>Time (ms)</th>
+                  <th>IoU</th>
+                  <th>Precision</th>
+                  <th>Recall</th>
+                  <th>F1-Score</th>
+                </tr>
+              </thead>
+              <tbody id="compareBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

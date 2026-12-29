@@ -6,4 +6,6 @@ scipy
 scikit-image
 jupyter
 pytest
-streamlit
+fastapi
+uvicorn
+python-multipart
