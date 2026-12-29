@@ -43,8 +43,14 @@
 - Discuss C++ OpenCV speed advantage (`1.69 ms` vs `12.44 ms` on flood-fill CCL) vs. educational transparency of NumPy implementations.
 
 ## Slide 10 — Quality Assurance, Limitations & Live Demo
-- QA: `48/48` automated `pytest` checks passing across all modules.
-- Limitations: shadow sensitivity, sparse-frame Otsu noise, static-camera assumption (PTZ requires stabilization).
-- **Live Demo:**
-  1. Run `python -m pytest -v` and `python main.py --demo --thin --save-vis outputs/demo_comparison.png`.
-  2. Walk through executed Kaggle run in `notebooks/full_pipeline_kaggle.ipynb`.
+- QA: `65/65` automated `pytest` checks passing across all 9 pipeline modules and the web API (`tests/`).
+- Limitations: cast shadows at low thresholds, sparse-frame Otsu noise, static-camera assumption (PTZ requires stabilization).
+- **Live Demo Flow:**
+  1. **Tests:** Run `python -m pytest -q` (`65 passed`).
+  2. **Interactive Web Studio (`python app.py` → `http://127.0.0.1:8501`):**
+     - **Highway (`#530` vs `#470`):** Open **Basic vs. Final Comparison** to show tree/guardrail noise removed and IoU/F1 nearly doubled; toggle **Shadow-Safe** preset to show shadow halo reduction.
+     - **Office (`#1050` vs `#570`):** Toggle **Auto-Exposure Compensation** off/on to show indoor illumination drift suppressed (`11` false boxes → `3` clean person boxes, `F1 ≈ 0.95`).
+     - **People in Shade (`#750` vs `#430`):** Demonstrate outdoor cast-shadow behavior and **Shadow-Safe** threshold tuning.
+     - **Pedestrians (`#450` vs `#300`):** Show clean multi-person detection (`F1 ≈ 0.97`, clicking **Play** to animate frames).
+     - **Upload Images:** Pick a custom Reference + Current + Ground-Truth pair, click **Analyze Pair**, and click any thumbnail/result card to inspect it in the enlarged preview modal.
+  3. **Full-Sequence CLI & Kaggle Benchmark:** Show `main.py` (median background subtraction across 101 Highway frames) and `notebooks/full_pipeline_kaggle.ipynb` (`Mean IoU 0.6337`, `Mean F1 0.7624`).
