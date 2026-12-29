@@ -52,6 +52,15 @@ SAMPLE_DATASETS = {
         "max_frame": 2050,
         "default_frame": 650,
     },
+    "shade": {
+        "folder": "peopleInShade",
+        "title": "CDnet 2014 People in Shade",
+        "description": "Outdoor pedestrians in shade/shadow (380x244)",
+        "ref_frame": 430,
+        "min_frame": 435,
+        "max_frame": 1199,
+        "default_frame": 750,
+    },
 }
 
 
