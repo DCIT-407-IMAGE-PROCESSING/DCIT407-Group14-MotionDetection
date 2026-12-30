@@ -2,23 +2,23 @@
 
 **Title:** Spotting and Counting Moving Objects in Surveillance Videos  
 **Course:** DCIT 407 — Image Processing (University of Ghana)  
-**Target Time:** 12–14 minutes (8–9 min slides + 4–5 min live demo)
+**Target Time:** **10 minutes presentation + 5 minutes Q&A** (6.5 min slides + 3.5 min live demo)
 
 > **Presenter tip:** Speak as if you are explaining the project to a smart friend who has never taken an image-processing class. Show the **picture first**, then explain the **idea**, and only mention a technical term if you immediately explain what it means in plain words.
 
 ---
 
-## Quick Timing Guide
+## Quick Timing Guide (Strict 10-Minute Slot)
 
 | Time | Slide / Section | Speaker | What the Audience Should Remember |
 |---:|---|---|---|
 | `0:00 – 0:45` | **1–2. Intro & Problem** | Christian | Raw video subtraction gets tricked by noise, shadows, and lighting |
-| `0:45 – 1:45` | **3. Test Videos** | Nana Kwasi | We tested on 6 real CCTV scenes, each with an "answer sheet" |
-| `1:45 – 3:45` | **4–5. Cleaning the Image** | Christian, Fauziya, Joel, Elliot | Make brightness fair, blur out noise, sharpen edges |
-| `3:45 – 5:45` | **6–7. Finding & Counting** | Sangeerth, Eyram, Shadrack, Aidan | Compare to empty background, drop shadows/dots, box & count |
-| `5:45 – 7:45` | **8–9. Results & Tests** | Emerald & Nathaniel | Extra steps boosted accuracy from 67% → 76% (up to 95% on Office); 70/70 tests pass |
-| `7:45 – 12:30` | **10. Live Web Demo** | Christian | Show the fixes working live in our web app |
-| `12:30 – 13:30` | **11. Wrap-Up & Q&A** | Christian | What worked, what's still tricky, what comes next |
+| `0:45 – 1:30` | **3. Test Videos** | Nana Kwasi | We tested on 6 real CCTV scenes, each with an "answer sheet" |
+| `1:30 – 3:00` | **4–5. Cleaning the Image** | Christian, Fauziya, Joel, Elliot | Make brightness fair, blur out noise, sharpen edges |
+| `3:00 – 4:30` | **6–7. Finding & Counting** | Sangeerth, Eyram, Shadrack, Aidan | Compare to empty background, drop shadows/dots, box & count |
+| `4:30 – 6:00` | **8–9. Results & Tests** | Emerald & Nathaniel | Extra steps boosted accuracy from 67% → 76% (up to 95% on Office); 70/70 tests pass |
+| `6:00 – 9:30` | **10. Live Web Demo** | Christian | Show the fixes working live in our web app |
+| `9:30 – 10:00` | **11. Wrap-Up** | Christian | What worked, what's still tricky, what comes next (`+5:00` Q&A for all members) |
 
 ---
 
@@ -110,22 +110,22 @@
 
 ---
 
-### Slide 10 — Live Interactive Demo (~4–5 min)
+### Slide 10 — Live Interactive Demo (~3 min 30s)
 **Presenter:** Christian Agyapong  
 *"Let's see it working live!"*
 
 1. **Quick test check (15s):** Run `python -m pytest -q` → show **`70 passed`**.
 2. **Open our custom Web Studio (`python app.py` → `http://127.0.0.1:8501`):**
-   - **Highway (`#530` vs `#470`):** Click **Basic vs. Final Comparison** → *"Notice how Basic leaves white speckles in the trees; Final wipes them out and nearly doubles our accuracy score."*
-   - **Office (`#1050` vs `#570`):** Toggle **Auto-Exposure Compensation** OFF → *"Look at all the fake boxes on the bright walls and whiteboard."* Toggle ON → *"Instant cleanup: only the person is boxed (`95%` F1)."*
-   - **People in Shade (`#250` → `#450`):** Toggle **Chromaticity Shadow Suppression** OFF → ON → *"Notice how the moving diagonal sunlight stripe disappears while the walking person stays boxed."*
-   - **Pedestrians / Bus Station / PETS2006:** Switch scene in the dropdown and press **Play** so the audience sees real indoor and outdoor scenes working smoothly.
-   - **Upload Images:** Pick a Reference + Current + Ground-Truth image, click **Analyze Pair** (show it waits for your click), and click any thumbnail or output image to enlarge it with the lightbox popup.
-3. **Kaggle Proof (30s):** Open `notebooks/full_pipeline_kaggle.ipynb` to confirm the full 101-frame benchmark.
+   - **Highway (`#530` vs `#470`):** Click **Basic vs. Final Comparison** → *"Basic leaves white tree speckles; Final wipes them out and boosts F1 from 23% to 79%."*
+   - **Office (`#1050` vs `#570`):** Toggle **Auto-Exposure Compensation** OFF → ON → *"Fake wall boxes vanish; only the person stays boxed (95% F1)."*
+   - **People in Shade (`#250` → `#450`):** Toggle **Chromaticity Shadow Suppression** OFF → ON → *"The shifting sunlit stripe vanishes while the pedestrian stays boxed."*
+   - **Pedestrians / Bus Station / PETS2006:** Switch scene in the dropdown and press **Play** briefly to show real-time animation.
+   - **Upload Images:** Pick a Reference + Current + Ground-Truth image, click **Analyze Pair**, and click any thumbnail or output card to zoom in.
+3. **Kaggle Proof (20s):** Briefly show `notebooks/full_pipeline_kaggle.ipynb` (`101`-frame Highway benchmark).
 
 ---
 
-### Slide 11 — Challenges, Next Steps & Conclusion (~45s)
+### Slide 11 — Challenges, Next Steps & Conclusion (~30s, followed by 5 min Q&A)
 **Speaker:** Christian Agyapong  
 *"To wrap up, classical image processing works remarkably well when a camera stays still—reaching **76% F1** on Highway and up to **95–97% F1** on indoor and walking scenes. Three honest challenges remain: heavy shadows directly touching an object, auto-thresholding on nearly empty frames, and moving/panning cameras. Next steps would be stronger shadow handling, image alignment for moving cameras, and keeping track of each object's ID from frame to frame. Thank you—we're happy to take your questions!"*
 

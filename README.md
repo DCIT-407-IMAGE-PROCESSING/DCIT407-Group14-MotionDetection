@@ -51,18 +51,17 @@ The project will focus on:
 | Git & GitHub | Version control and team collaboration |
 | Visual Studio Code | Primary development environment |
 
-## Dataset
+## Dataset, Sources & Licence
 
-The project will use the **CDnet 2014 Change Detection Dataset**, particularly the Highway sequence, as an initial traffic-surveillance dataset.
+This project uses the **CDnet 2014 Change Detection Benchmark Dataset** across **6 real surveillance sequences**: `highway`, `office`, `peopleInShade`, `pedestrians`, `busStation`, and `PETS2006`.
 
-Dataset source:
-
-- Official website: https://www.changedetection.net/dataset2014/
-- Kaggle datasets: https://www.kaggle.com/datasets?search=CDnet+2014
-
-The dataset provides surveillance video frames and corresponding ground-truth information for evaluating motion detection performance.
-
-The team will inspect the dataset structure, image formats, and ground-truth mask conventions before implementing the evaluation process.
+- **Official website:** https://www.changedetection.net/
+- **Kaggle mirror:** https://www.kaggle.com/datasets?search=CDnet+2014
+- **Hugging Face mirrors (individual sequences):**
+  - `highway`, `office`, `peopleInShade`: https://huggingface.co/datasets/haiduonghuynhle/changedetection-2012-highway
+  - `pedestrians`, `busStation`, `PETS2006`: https://huggingface.co/datasets/tauseefakhund/D2-CDNet
+- **Citation:** Y. Wang, P.-M. Jodoin, F. Porikli, J. Konrad, Y. Benezeth, and P. Ishwar, *"CDnet 2014: An Expanded Change Detection Benchmark Dataset,"* IEEE CVPR Workshops, 2014, pp. 387–394.
+- **Licence & ethics:** CDnet 2014 is publicly available for **non-commercial academic and research use** with proper citation. Raw sequences are excluded from Git via `.gitignore`; a compact `samples/` folder (`~157 KB`, 5 real frame pairs + ground-truth masks) is committed directly so the app runs on any computer immediately after cloning. See [datasets/READ.md](datasets/READ.md) and [samples/README.md](samples/README.md).
 
 ## System Architecture
 
@@ -163,7 +162,15 @@ Each group member will work on an assigned component, implement the relevant alg
 ```text
 DCIT407-Group14-MotionDetection/
 │
-├── datasets/                          # Local dataset folder (gitignored; place CDnet 2014 highway/ here)
+├── samples/                           # Lightweight bundled CDnet 2014 sample pairs (~157 KB)
+│   ├── README.md
+│   ├── highway/
+│   ├── office/
+│   ├── peopleInShade/
+│   ├── pedestrians/
+│   └── busStation/
+│
+├── datasets/                          # Full local dataset folder (gitignored)
 │   └── READ.md
 │
 ├── notebooks/
@@ -231,21 +238,25 @@ DCIT407-Group14-MotionDetection/
    pip install -r requirements.txt
    ```
 
-2. **Run the automated test suite (`48` tests):**
+2. **Run the automated test suite (`70` tests):**
 
    ```bash
    python -m pytest -v
    ```
 
-3. **Launch the interactive web studio:**
+3. **Launch the interactive web studio (works immediately via `samples/` or full `datasets/`):**
 
    ```bash
    python app.py
    ```
-   Then open `http://127.0.0.1:8501` in your browser to test CDnet Highway, CDnet Office, or upload your own frames.
+   Then open `http://127.0.0.1:8501` in your browser to test **Highway**, **Office**, **People in Shade**, **Pedestrians**, **Bus Station**, **PETS2006**, or upload your own matching image pair.
 
-4. **Run the offline synthetic demo pipeline:**
+4. **Run the CLI on bundled sample images or a full local sequence:**
 
+   ```bash
+   python main.py --input-dir samples/highway/input --gt-dir samples/highway/groundtruth --method background --ridge-alpha 0.25 --thin --save-vis outputs/sample_highway.png --save-stages outputs/sample_highway_stages.png
+   ```
+   Or run the synthetic demo:
    ```bash
    python main.py --demo --thin --save-vis outputs/demo_comparison.png
    ```
@@ -309,9 +320,11 @@ The completed project is expected to include:
 8. A properly documented GitHub repository.
 9. A live demonstration of the implemented system.
 
-## Experimental Results Summary (CDnet 2014 Highway)
+## Experimental Results Summary
 
-Evaluated in Kaggle ([notebooks/full_pipeline_kaggle.ipynb](notebooks/full_pipeline_kaggle.ipynb)) across frames `470–570` (`240 × 320`) using `ROI.bmp` and CDnet ground-truth labels:
+### 1. Full 9-Stage Kaggle Benchmark (CDnet 2014 Highway, Frames `470–570`)
+
+Evaluated in Kaggle ([notebooks/full_pipeline_kaggle.ipynb](notebooks/full_pipeline_kaggle.ipynb)) using median background modeling, `ROI.bmp`, and CDnet ground-truth labels:
 
 | Pipeline Configuration | Mean IoU | Mean Precision | Mean Recall | Mean F1 | Avg Objects/Frame | Avg Time (ms/frame) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -320,13 +333,27 @@ Evaluated in Kaggle ([notebooks/full_pipeline_kaggle.ipynb](notebooks/full_pipel
 | **Background + Ridge (`0.25`) + Fixed (`t=0.10`)** | **0.6337** | **0.8279** | **0.7326** | **0.7624** | **1.55** | **12.59** |
 | Frame Diff + Otsu | 0.0410 | 0.1900 | 0.6526 | 0.0722 | 47.96 | 76.24 |
 
-See [docs/technical-report.md](docs/technical-report.md) for the full analysis, Custom NumPy vs. OpenCV parity table, and Frame 530 visual comparisons.
+### 2. Multi-Scene Studio Evaluation (6 Real CDnet 2014 Sequences)
+
+Single-pair comparison (`app.py`: exposure-gain normalization + Gaussian smoothing + ridge enhancement + chromaticity shadow suppression + morphology):
+
+| Scene (Ref → Current) | Resolution | Basic F1 | Final F1 | Final IoU | Final Detections |
+|---|---|---:|---:|---:|---:|
+| Highway (`#470 → #530`) | `320 × 240` | 0.2258 | **0.7902** | **0.6532** | 2 |
+| Office (`#570 → #1050`) | `360 × 240` | 0.3559 | **0.9503** | **0.9054** | 3 |
+| People in Shade (`#250 → #450`) | `380 × 244` | 0.6394 | **0.7270** | **0.5711** | 1 |
+| People in Shade (`#430 → #750`) | `380 × 244` | 0.8315 | **0.8517** | **0.7417** | 2 |
+| Pedestrians (`#300 → #450`) | `360 × 240` | 0.9314 | **0.9273** | **0.8645** | 2 |
+| Bus Station (`#295 → #550`) | `360 × 240` | 0.7067 | **0.7029** | **0.5419** | 3 |
+| PETS2006 (`#295 → #650`) | `720 × 576` | 0.8027 | **0.8327** | **0.7133** | 7 |
+
+See [docs/technical-report.md](docs/technical-report.md) for the full theory, equations, Custom NumPy vs. OpenCV parity table, discussion, real-world applications, and references.
 
 ## Project Status
 
-**Current Stage:** Implemented, Integrated & Evaluated on CDnet 2014 (Highway)
+**Current Stage:** Implemented, Integrated & Evaluated across 6 CDnet 2014 Scenes
 
-All 9 image-processing stages, unit/integration tests (`48 passed`), Kaggle CDnet 2014 experiments, and technical documentation are complete and integrated on `main`.
+All 9 image-processing stages, exposure-gain normalization, chromaticity shadow suppression, interactive FastAPI web studio, bundled `samples/`, `70` passing unit/API tests, Kaggle benchmark, and full technical report are complete on `main`.
 
 ## Acknowledgements
 

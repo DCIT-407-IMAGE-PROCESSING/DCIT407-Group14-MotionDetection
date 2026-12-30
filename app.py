@@ -285,6 +285,23 @@ def _load_sample_pair(
             f"Frame #{selected_frame} or Reference #{selected_ref} was not found in {cfg['title']}."
         )
 
+    # Fallback to lightweight tracked sample pairs under samples/ for fresh clones
+    sample_dir = BASE_DIR / "samples" / cfg["folder"]
+    sample_inputs = sorted((sample_dir / "input").glob("*.jpg")) if (sample_dir / "input").is_dir() else []
+    if len(sample_inputs) >= 2:
+        s_ref_path, s_curr_path = sample_inputs[0], sample_inputs[-1]
+        s_gt_name = s_curr_path.name.replace("in", "gt").replace(".jpg", ".png")
+        s_gt_path = sample_dir / "groundtruth" / s_gt_name
+        ref = load_frame(s_ref_path)
+        curr = load_frame(s_curr_path)
+        gt = load_frame(s_gt_path, grayscale=True) if s_gt_path.is_file() else None
+        return (
+            ref,
+            curr,
+            gt,
+            f"{cfg['title']} (Bundled Sample · {s_ref_path.stem} vs {s_curr_path.stem})",
+        )
+
     frames, masks = generate_synthetic_sequence(num_frames=6)
     ref = np.full_like(frames[0], 60)
     ref[45:75, :, :] = 90
@@ -435,7 +452,8 @@ def list_datasets() -> dict:
     datasets = {}
     for key, cfg in SAMPLE_DATASETS.items():
         seq_dir = BASE_DIR / "datasets" / cfg["folder"]
-        available = (seq_dir / "input").is_dir()
+        sample_dir = BASE_DIR / "samples" / cfg["folder"]
+        available = (seq_dir / "input").is_dir() or (sample_dir / "input").is_dir()
         datasets[key] = {**cfg, "available": available}
     return {"datasets": datasets}
 
